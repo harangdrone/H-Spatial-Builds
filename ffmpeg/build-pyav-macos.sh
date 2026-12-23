@@ -8,7 +8,7 @@ cd "$W" && rm -rf venv raw fixed wheel unpacked sdist
 python3.12 -m venv venv
 venv/bin/pip -q install --upgrade pip delocate pkgconf wheel
 # only our FFmpeg is visible to the build: no other pkg-config folders
-export PKG_CONFIG="$W/venv/bin/pkgconf" PKG_CONFIG_LIBDIR="$FF/lib/pkgconfig" MACOSX_DEPLOYMENT_TARGET=12.0
+export PKG_CONFIG="$(venv/bin/python -c 'import pkgconf, os; print(os.path.join(os.path.dirname(pkgconf.__file__), ".bin", "pkgconf"))')" PKG_CONFIG_LIBDIR="$FF/lib/pkgconfig" MACOSX_DEPLOYMENT_TARGET=12.0
 unset PKG_CONFIG_PATH
 venv/bin/pip wheel "av==$PYAV_VERSION" --no-binary av --no-deps --no-cache-dir -w raw
 DYLD_LIBRARY_PATH="$FF/lib" venv/bin/delocate-wheel -w fixed raw/av-*.whl
