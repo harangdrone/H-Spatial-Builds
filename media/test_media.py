@@ -65,7 +65,7 @@ for name, hevc in (("h264.mp4", False), ("hevc.mov", True)):
     print(f"{name}: frames at times {'ok' if good else 'FAILED'} {rc} {err} {[(round(r[0], 3), r[2], r[3], r[4], px(r, 160, 8)) for r in rs]}"); bad += not good
     rc, out, err = run("frames", f, 0, 160, 120, 1, 10)                       # every 10th frame, small, grey
     rs = records(out) if rc == 0 else []
-    good = len(rs) == 6 and all(r[2:5] == (160, 120, 1) for r in rs) and all(abs(px(r, 80, 4)[0] - 4 * 10 * n) <= 24 for n, r in enumerate(rs))
+    good = len(rs) == 6 and all(r[2:5] == (160, 120, 1) for r in rs) and all(abs(px(r, 80, 4)[0] - 4 * 10 * n) <= 14 for n, r in enumerate(rs))
     print(f"{name}: every 10th frame {'ok' if good else 'FAILED'} {rc} {err} {[(round(r[0], 3), px(r, 80, 4)[0]) for r in rs]}"); bad += not good
 
 rc, out, err = run("image", T / "still.heic")                                # 700x500, quadrants red, green / blue, grey (Display P3 values)

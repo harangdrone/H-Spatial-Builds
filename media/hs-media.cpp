@@ -120,7 +120,11 @@ static void emit(IMFSample *s, LONGLONG ts, uint32_t track, UINT32 w, UINT32 h, 
     std::vector<uint8_t> row(w * 3);
     for (UINT32 y = 0; y < h; y++) {
         const BYTE *p = scan + (LONGLONG)pitch * y;
-        if (gray) { put(p, w); continue; }
+        if (gray) {                                         // NV12 luma is 16..235 here; write 0..255 like the macOS program
+            for (UINT32 x = 0; x < w; x++) { int v = ((int)p[x] - 16) * 255 / 219; row[x] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v); }
+            put(row.data(), w);
+            continue;
+        }
         for (UINT32 x = 0; x < w; x++) { row[3 * x] = p[4 * x + 2]; row[3 * x + 1] = p[4 * x + 1]; row[3 * x + 2] = p[4 * x]; }
         put(row.data(), row.size());
     }
