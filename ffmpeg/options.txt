@@ -1,0 +1,16 @@
+--disable-programs
+--disable-doc
+--enable-shared
+--disable-static
+--disable-autodetect
+--enable-zlib
+--disable-network
+--disable-encoders
+--disable-muxers
+--disable-devices
+--disable-bsfs
+--disable-debug
+--disable-decoder=hevc,vvc
+--disable-parser=hevc,vvc
+--disable-hwaccel=hevc_videotoolbox,hevc_d3d11va,hevc_d3d11va2,hevc_d3d12va,hevc_dxva2,hevc_nvdec,hevc_vaapi,hevc_vdpau,hevc_vulkan,vvc_vaapi
+--disable-demuxer=hevc,vvc

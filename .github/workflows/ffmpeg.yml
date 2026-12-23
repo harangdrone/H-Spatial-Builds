@@ -1,0 +1,61 @@
+name: FFmpeg and PyAV
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["ffmpeg/**", ".github/workflows/ffmpeg.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          path-type: minimal
+          install: base-devel mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf mingw-w64-x86_64-zlib
+      - name: Build FFmpeg
+        shell: msys2 {0}
+        run: ffmpeg/build-ffmpeg.sh /c/w /c/ff
+      - name: Build PyAV
+        run: |
+          Get-Content ffmpeg/versions.env | ForEach-Object { $k, $v = $_ -split "=", 2; Set-Item "env:$k" $v }
+          Get-ChildItem C:\ff\bin, C:\ff\lib -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          $env:INCLUDE = "C:\ff\include;$env:INCLUDE"
+          $env:LIB = "C:\ff\bin;C:\ff\lib;$env:LIB"
+          python -m pip install --upgrade pip delvewheel
+          python -m pip wheel "av==$env:PYAV_VERSION" --no-binary av --no-deps --no-cache-dir -w raw
+          delvewheel repair --add-path C:\ff\bin -w wheel (Get-ChildItem raw\av-*.whl).FullName
+          python -m pip install (Get-ChildItem wheel\av-*.whl).FullName
+      - name: Test
+        run: python ffmpeg/test_av.py
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build FFmpeg
+        run: ffmpeg/build-ffmpeg.sh "$RUNNER_TEMP/w" "$RUNNER_TEMP/ff"
+      - name: Build PyAV
+        run: |
+          . ffmpeg/versions.env
+          python -m pip install --upgrade pip delocate pkgconf
+          export PKG_CONFIG=pkgconf PKG_CONFIG_PATH="$RUNNER_TEMP/ff/lib/pkgconfig" MACOSX_DEPLOYMENT_TARGET=12.0
+          python -m pip wheel "av==$PYAV_VERSION" --no-binary av --no-deps --no-cache-dir -w raw
+          DYLD_LIBRARY_PATH="$RUNNER_TEMP/ff/lib" delocate-wheel -w wheel raw/av-*.whl
+          python -m pip install wheel/av-*.whl
+      - name: Test
+        run: python ffmpeg/test_av.py
