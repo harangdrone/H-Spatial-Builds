@@ -18,6 +18,15 @@ esac
 grep -E "^License" ffbuild/config.log || true
 make -j"$(getconf _NPROCESSORS_ONLN)"
 make install
+if [ "$(uname -s)" != Darwin ]; then
+  # the libraries of the compiler package that the DLLs load (zlib ...) go next to them, with their license texts
+  for d in $(objdump -p "$P"/bin/*.dll | awk '/DLL Name/{print $3}' | sort -u); do
+    if [ -f "/mingw64/bin/$d" ]; then
+      cp "/mingw64/bin/$d" "$P/bin/"; echo "bundled $d"
+      case "$d" in zlib1.dll) mkdir -p "$P/licenses" && cp /mingw64/share/licenses/zlib/LICENSE "$P/licenses/zlib-LICENSE.txt" ;; esac
+    fi
+  done
+fi
 # what a receiver of the libraries needs: the license texts, where the source is, and how it was built
 mkdir -p "$P/licenses"
 cp LICENSE.md COPYING.LGPLv2.1 COPYING.LGPLv3 "$P/licenses/"
