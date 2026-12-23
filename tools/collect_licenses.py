@@ -18,6 +18,7 @@ ap.add_argument("--colmap")
 ap.add_argument("--deps")
 ap.add_argument("--extra", action="append", default=[])
 ap.add_argument("--command", action="append", default=[])
+ap.add_argument("--downloads", help="vcpkg downloads folder (for notices that vcpkg does not install)")
 a = ap.parse_args()
 
 out = Path(a.package) / "licenses"
@@ -43,6 +44,17 @@ if a.deps:
                 n += 1
 for f in ("LGPL-2.1.txt", "LGPL-NOTICE.txt"):         # full text of the LGPL and which parts it covers
     shutil.copyfile(Path(__file__).resolve().parent.parent / "licenses" / f, out / f)
+    n += 1
+if (out / "openblas.txt").is_file():                  # OpenBLAS also carries the notice of GotoBLAS2
+    import tarfile
+    arcs = sorted(Path(a.downloads or ".").glob("*OpenBLAS*.tar.gz"))
+    if not arcs:
+        sys.exit("the OpenBLAS source archive is missing: cannot add GotoBLAS_00License.txt")
+    with tarfile.open(arcs[-1]) as t:
+        m = next((x for x in t if x.name.endswith("/GotoBLAS_00License.txt")), None)
+        if m is None:
+            sys.exit("GotoBLAS_00License.txt is not in the OpenBLAS source archive")
+        (out / "openblas-GotoBLAS_00License.txt").write_bytes(t.extractfile(m).read())
     n += 1
 for e in a.extra:
     name, f = e.split("=", 1)

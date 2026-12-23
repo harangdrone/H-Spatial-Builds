@@ -39,6 +39,14 @@ if [ "$(uname -s)" != Darwin ]; then
       mkdir -p "$P/licenses/$short" && cp -r "/mingw64/share/licenses/$short/." "$P/licenses/$short/"
     fi
   done
+  # the DLLs contain code of the MinGW-w64 runtime and of the GCC runtime library: their notices go with them
+  mkdir -p "$P/licenses/mingw-w64" "$P/licenses/gcc-runtime"
+  n="$(find /mingw64/share/licenses -name 'COPYING.MinGW-w64-runtime.txt' | head -1)"
+  [ -n "$n" ] || { echo "COPYING.MinGW-w64-runtime.txt was not found"; ls /mingw64/share/licenses; exit 1; }
+  cp "$n" "$P/licenses/mingw-w64/"
+  for f in /mingw64/share/licenses/gcc-libs/COPYING.RUNTIME /mingw64/share/licenses/gcc-libs/COPYING3 /mingw64/share/licenses/gcc/COPYING.RUNTIME; do
+    [ -f "$f" ] && cp "$f" "$P/licenses/gcc-runtime/" || true
+  done
 fi
 # the source this build was made from, to be published next to the libraries
 cp "$W/$T" "$P/ffmpeg-$FFMPEG_VERSION-source.tar.xz"

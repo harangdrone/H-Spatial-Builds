@@ -22,6 +22,7 @@ Run "$W\vcpkg\vcpkg.exe" install "--x-manifest-root=$Here" "--overlay-triplets=$
 
 # COLMAP
 if (!(Test-Path "$W\colmap\.git")) { Run git clone -q --depth 1 --branch $V.COLMAP_TAG https://github.com/colmap/colmap "$W\colmap" }
+"SiftGPU", "LSD" | ForEach-Object { if (Test-Path "$W\colmap\src\thirdparty\$_") { Remove-Item -Recurse -Force "$W\colmap\src\thirdparty\$_" } }      # not built and not passed on
 Get-ChildItem "$Here\patches\*.patch" | ForEach-Object {      # apply each patch once
   & git -C "$W\colmap" apply --reverse --check --ignore-whitespace $_.FullName 2>$null
   if ($LASTEXITCODE -ne 0) { Run git -C "$W\colmap" apply --ignore-whitespace $_.FullName }
@@ -44,8 +45,8 @@ $VS = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $Redist = Get-ChildItem "$VS\VC\Redist\MSVC" -Directory | Where-Object { Test-Path "$($_.FullName)\x64\Microsoft.VC143.CRT" } | Sort-Object Name | Select-Object -Last 1
 Get-ChildItem "$($Redist.FullName)\x64\Microsoft.VC143.CRT\*.dll" | Where-Object { $_.Name -match '^(msvcp140|vcruntime140)' } | Copy-Item -Destination "$P\bin\"
 Copy-Item "$($Redist.FullName)\x64\Microsoft.VC143.OpenMP\vcomp140.dll" "$P\bin\"
-Run python "$Here\..\tools\collect_licenses.py" $P --installed "$W\installed\$Triplet" --colmap "$W\colmap" --deps "$W\build\_deps" --command "colmap\build-windows.ps1 <work folder> <output folder> (GitHub Actions, windows-2022, Visual Studio 2022)"
-"The msvcp140*.dll, vcruntime140*.dll and vcomp140.dll files in bin are the Microsoft Visual C++ runtime ($($Redist.Name)), copied from the redistributable folder of Visual Studio and distributed under the Microsoft Visual Studio license terms for distributable code." | Out-File -Encoding utf8 "$P\licenses\microsoft-visual-cpp-runtime.txt"
+Run python "$Here\..\tools\collect_licenses.py" $P --installed "$W\installed\$Triplet" --colmap "$W\colmap" --deps "$W\build\_deps" --downloads "$W\vcpkg\downloads" --command "colmap\build-windows.ps1 <work folder> <output folder> (GitHub Actions, windows-2022, Visual Studio 2022)"
+"The msvcp140*.dll, vcruntime140*.dll and vcomp140.dll files in bin are the Microsoft Visual C++ runtime ($($Redist.Name)), copied from the redistributable folder of Visual Studio and distributed under the Microsoft Visual Studio license terms for distributable code. These files are Microsoft software and are not covered by the open source licenses of this package. You may use and pass them on only unmodified and together with this program. You may not reverse engineer, decompile or disassemble them, except where the law allows it, or remove Microsoft's notices. By using or passing on these files you agree to these terms." | Out-File -Encoding utf8 "$P\licenses\microsoft-visual-cpp-runtime.txt"
 & "$W\vcpkg\vcpkg.exe" list "--x-install-root=$W\installed" | Out-File -Encoding utf8 "$P\licenses\_library-versions.txt"
 $OldPath = $env:PATH; $env:PATH = "$env:SystemRoot\System32"     # the program must start with nothing but Windows on PATH
 Run "$P\bin\colmap.exe" help | Select-Object -First 1
@@ -56,5 +57,5 @@ $env:PATH = $OldPath
 if (Test-Path "$W\build\_deps-src") { Remove-Item -Recurse -Force "$W\build\_deps-src" }
 New-Item -ItemType Directory -Force "$W\build\_deps-src" | Out-Null
 Get-ChildItem "$W\build\_deps" -Directory -Filter *-src | ForEach-Object { Copy-Item -Recurse $_.FullName "$W\build\_deps-src\" }
-Run python "$Here\..\tools\collect_sources.py" "$O\hs-colmap-x86_64-pc-windows-msvc-source.tar" --vcpkg "$W\vcpkg" --installed-list "$W\installed-list.txt" `
+Run python "$Here\..\tools\collect_sources.py" "$O\hs-colmap-x86_64-pc-windows-msvc-source.tar" --vcpkg "$W\vcpkg" --installed-list "$W\installed-list.txt" --versioned "$W\bt\versioning_\versions" `
   --tree "colmap=$W\colmap" --tree "colmap-fetched=$W\build\_deps-src" --note "$Here\SOURCE-NOTE.txt"

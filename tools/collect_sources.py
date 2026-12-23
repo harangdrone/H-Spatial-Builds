@@ -25,6 +25,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("out")
 ap.add_argument("--vcpkg")
 ap.add_argument("--installed-list")
+ap.add_argument("--versioned", help="vcpkg buildtrees/versioning_/versions: the port recipes of the versions that were built")
 ap.add_argument("--tree", action="append", default=[])
 ap.add_argument("--file", action="append", default=[])
 ap.add_argument("--note")
@@ -45,6 +46,10 @@ def plain(ti):                      # no owner names of the build machine in the
     ti.uid = ti.gid = 0
     ti.uname = ti.gname = ""
     return ti
+
+
+def skip_tools(ti):                 # vcpkg/scripts without downloaded tool binaries
+    return None if re.search(r"\.(exe|dll|zip|7z|msi)$", ti.name, re.I) else plain(ti)
 
 
 def skip_git(ti):
@@ -78,11 +83,19 @@ with tarfile.open(a.out, "w") as tar:
                 m = re.match(r"([a-z0-9][a-z0-9+_.-]*?)(\[[^\]]*\])?:", line.strip())
                 if m:
                     names.add(m.group(1))
+        vers = Path(a.versioned) if a.versioned else None
         for n in sorted(names):
-            if (v / "ports" / n).is_dir():
-                tar.add(v / "ports" / n, f"vcpkg/ports/{n}", filter=plain)
+            used = sorted(d for d in (vers / n).iterdir() if d.is_dir()) if vers and (vers / n).is_dir() else []
+            if len(used) > 1:
+                sys.exit(f"more than one recipe version of {n} in {vers}")
+            src = used[0] if used else v / "ports" / n          # the recipe of the version that was built
+            if src.is_dir():
+                tar.add(src, f"vcpkg/ports/{n}", filter=plain)
         tar.add(v / "triplets", "vcpkg/triplets", filter=plain)
-        notes += [f"vcpkg/ports/  the build recipes and patches of the {len(names)} libraries of this build", ""]
+        tar.add(v / "scripts", "vcpkg/scripts", filter=skip_tools)
+        tar.add(v / "LICENSE.txt", "vcpkg/LICENSE.txt", filter=plain)
+        notes += [f"vcpkg/ports/  the build recipes and patches of the {len(names)} libraries of this build, each in the version that was built",
+                  "vcpkg/scripts/, vcpkg/LICENSE.txt  the vcpkg build scripts and its license", ""]
         if count < 20:
             sys.exit("the vcpkg downloads folder holds too few source archives")
     for t in a.tree:
@@ -96,6 +109,11 @@ with tarfile.open(a.out, "w") as tar:
         notes.append(f"files/{Path(f).name}  sha256 {sha(f)}")
     if a.note:
         notes += ["", Path(a.note).read_text(encoding="utf-8")]
+    # sources that must not be passed on: stop instead of publishing them
+    banned = re.compile(r"(^|/)(SiftGPU|LSD)(/|$)|x264|x265|libde265|libheif|/CHOLMOD/(Supernodal|MatrixOps|Modify|GPU)/$", re.I)
+    bad = [m.name for m in tar.getmembers() if banned.search(m.name)]
+    if bad:
+        sys.exit("sources that must not be in the archive: " + ", ".join(bad[:5]))
     readme = Path(a.out).with_suffix(".README.txt")
     readme.write_text("Source of this build\n====================\n\n" + "\n".join(notes) + "\n", encoding="utf-8")
     tar.add(readme, "README.txt", filter=plain)

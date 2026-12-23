@@ -35,6 +35,7 @@ fi
 
 # COLMAP
 [ -d "$W/colmap/.git" ] || git clone -q --depth 1 --branch "$COLMAP_TAG" https://github.com/colmap/colmap "$W/colmap"
+rm -rf "$W/colmap/src/thirdparty/SiftGPU" "$W/colmap/src/thirdparty/LSD"      # not built and not passed on
 for p in "$HERE"/patches/*.patch; do      # apply each patch once
   git -C "$W/colmap" apply --reverse --check "$p" 2>/dev/null || git -C "$W/colmap" apply "$p"
 done
@@ -53,7 +54,7 @@ cp "$W/build/src/colmap/exe/colmap" "$P/bin/"; cp "$W/omp/install/lib/libomp.dyl
 for r in $(otool -l "$P/bin/colmap" | awk '/LC_RPATH/{f=1} f&&/ path /{print $2; f=0}'); do install_name_tool -delete_rpath "$r" "$P/bin/colmap"; done
 install_name_tool -add_rpath @executable_path/../lib "$P/bin/colmap"
 strip -x "$P/bin/colmap"; codesign --force --sign - "$P/bin/colmap"
-python3 "$HERE/../tools/collect_licenses.py" "$P" --installed "$W/installed/$TRIPLET" --colmap "$W/colmap" --deps "$W/build/_deps" \
+python3 "$HERE/../tools/collect_licenses.py" "$P" --installed "$W/installed/$TRIPLET" --colmap "$W/colmap" --deps "$W/build/_deps" --downloads "$W/vcpkg/downloads" \
   --extra "llvm-openmp=$W/omp/openmp-$LLVM_OPENMP_VERSION.src/LICENSE.TXT" \
   --command "colmap/build-macos.sh <work folder> <output folder>, run in an empty work folder"
 "$W/vcpkg/vcpkg" list --x-install-root="$W/installed" > "$P/licenses/_library-versions.txt"
@@ -61,6 +62,6 @@ env -i "$P/bin/colmap" help | head -1
 
 # source of everything that went into the program
 "$W/vcpkg/vcpkg" list --x-install-root="$W/installed" > "$W/installed-list.txt"
-python3 "$HERE/../tools/collect_sources.py" "$OUT/hs-colmap-aarch64-apple-darwin-source.tar" --vcpkg "$W/vcpkg" --installed-list "$W/installed-list.txt" \
+python3 "$HERE/../tools/collect_sources.py" "$OUT/hs-colmap-aarch64-apple-darwin-source.tar" --vcpkg "$W/vcpkg" --installed-list "$W/installed-list.txt" --versioned "$W/vcpkg/buildtrees/versioning_/versions" \
   --tree "colmap=$W/colmap" --tree "colmap-fetched=$W/build/_deps-src" \
   --file "$W/omp/openmp-$LLVM_OPENMP_VERSION.src.tar.xz" --file "$W/omp/cmake-$LLVM_OPENMP_VERSION.src.tar.xz" --note "$HERE/SOURCE-NOTE.txt"

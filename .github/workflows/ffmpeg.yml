@@ -45,11 +45,11 @@ jobs:
           python tools/check_bundle.py --no-local-paths unpacked
       - name: Pack
         run: |
-          Get-ChildItem wheel\av-*.whl | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + "  " + $_.Name | Out-File -Encoding ascii ($_.FullName + ".sha256") }
           Copy-Item C:\ff\licenses\FFMPEG-BUILD.txt wheel\FFMPEG-BUILD-windows.txt
           python -m pip download "av==$((Get-Content ffmpeg/versions.env | Select-String PYAV_VERSION) -replace '.*=')" --no-binary av --no-deps --no-cache-dir -d sdist
           python tools/collect_sources.py wheel\hs-pyav-windows-source.tar --file (Get-ChildItem C:\ff\ffmpeg-*-source.tar.xz).FullName --file (Get-ChildItem sdist\av-*).FullName --file C:\ff\licenses\FFMPEG-BUILD.txt --note ffmpeg\SOURCE-NOTE.txt
           Remove-Item wheel\*.README.txt
+          Get-ChildItem wheel\av-*.whl, wheel\*.tar | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + "  " + $_.Name | Out-File -Encoding ascii ($_.FullName + ".sha256") }
       - uses: actions/upload-artifact@v4
         with:
           name: pyav-windows
