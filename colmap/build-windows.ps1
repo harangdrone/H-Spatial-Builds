@@ -1,0 +1,45 @@
+# Build COLMAP for Windows (x64) from source.  Usage: colmap\build-windows.ps1 <work folder> <output folder>
+param([Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Out)
+$ErrorActionPreference = "Stop"
+$Here = $PSScriptRoot
+$W = (New-Item -ItemType Directory -Force $Work).FullName
+$O = (New-Item -ItemType Directory -Force $Out).FullName
+$V = @{}; Get-Content "$Here\versions.env" | ForEach-Object { $k, $x = $_ -split "=", 2; $V[$k] = $x }
+$Triplet = "x64-windows-hs"
+function Run { param([string]$Exe) & $Exe @args; if ($LASTEXITCODE -ne 0) { throw "$Exe failed ($LASTEXITCODE)" } }
+
+# libraries
+if (!(Test-Path "$W\vcpkg\vcpkg.exe")) {
+  if (!(Test-Path "$W\vcpkg\.git")) { Run git clone -q https://github.com/microsoft/vcpkg "$W\vcpkg" }
+  Run git -C "$W\vcpkg" checkout -q $V.VCPKG_COMMIT
+  Run "$W\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+}
+Run "$W\vcpkg\vcpkg.exe" install "--x-manifest-root=$Here" "--overlay-triplets=$Here\triplets" "--triplet=$Triplet" "--x-install-root=$W\installed" "--x-buildtrees-root=$W\bt"
+
+# COLMAP
+if (!(Test-Path "$W\colmap\.git")) {
+  Run git clone -q --depth 1 --branch $V.COLMAP_TAG https://github.com/colmap/colmap "$W\colmap"
+  Get-ChildItem "$Here\patches\*.patch" | ForEach-Object { Run git -C "$W\colmap" apply --ignore-whitespace $_.FullName }
+}
+$Opts = Get-Content "$Here\cmake-options.txt" | Where-Object { $_ -and $_ -notmatch "CMAKE_BUILD_TYPE" }
+Run cmake -S "$W\colmap" -B "$W\build" -G "Visual Studio 17 2022" -A x64 @Opts `
+  "-DCMAKE_TOOLCHAIN_FILE=$W\vcpkg\scripts\buildsystems\vcpkg.cmake" "-DVCPKG_INSTALLED_DIR=$W\installed" `
+  "-DVCPKG_TARGET_TRIPLET=$Triplet" "-DVCPKG_OVERLAY_TRIPLETS=$Here\triplets"
+Run cmake --build "$W\build" --config Release --target colmap_main -- /m /v:minimal
+
+# package
+$P = "$O\colmap"
+if (Test-Path $P) { Remove-Item -Recurse -Force $P }
+New-Item -ItemType Directory -Force "$P\bin" | Out-Null
+$Exe = Get-ChildItem "$W\build" -Recurse -Filter colmap.exe | Select-Object -First 1
+Copy-Item $Exe.FullName "$P\bin\"
+Get-ChildItem $Exe.DirectoryName -Filter *.dll | Copy-Item -Destination "$P\bin\"
+# Microsoft Visual C++ runtime files that the program needs (redistributable with Visual Studio)
+$VS = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+$Redist = Get-ChildItem "$VS\VC\Redist\MSVC" -Directory | Where-Object { Test-Path "$($_.FullName)\x64\Microsoft.VC143.CRT" } | Sort-Object Name | Select-Object -Last 1
+Copy-Item "$($Redist.FullName)\x64\Microsoft.VC143.CRT\*.dll" "$P\bin\"
+Copy-Item "$($Redist.FullName)\x64\Microsoft.VC143.OpenMP\vcomp140.dll" "$P\bin\"
+Run python "$Here\..\tools\collect_licenses.py" $P --installed "$W\installed\$Triplet" --colmap "$W\colmap" --deps "$W\build\_deps"
+& "$W\vcpkg\vcpkg.exe" list "--x-install-root=$W\installed" | Out-File -Encoding utf8 "$P\licenses\_library-versions.txt"
+$env:PATH = "$env:SystemRoot\System32"
+Run "$P\bin\colmap.exe" help | Select-Object -First 1

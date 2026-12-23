@@ -1,0 +1,40 @@
+diff --git a/cmake/FindCHOLMOD.cmake b/cmake/FindCHOLMOD.cmake
+index fdc0142..fc57b3f 100644
+--- a/cmake/FindCHOLMOD.cmake
++++ b/cmake/FindCHOLMOD.cmake
+@@ -50,6 +50,15 @@ unset(CHOLMOD_INCLUDE_DIRS)
+ unset(CHOLMOD_LIBRARIES)
+ 
+ find_package(CHOLMOD CONFIG QUIET)
++if(NOT TARGET CHOLMOD::CHOLMOD)
++    # Static SuiteSparse packages export the target under another name.
++    foreach(_cholmod_target SuiteSparse::CHOLMOD SuiteSparse::CHOLMOD_static)
++        if(TARGET ${_cholmod_target} AND NOT TARGET CHOLMOD::CHOLMOD)
++            add_library(CHOLMOD::CHOLMOD INTERFACE IMPORTED)
++            target_link_libraries(CHOLMOD::CHOLMOD INTERFACE ${_cholmod_target})
++        endif()
++    endforeach()
++endif()
+ if(TARGET CHOLMOD::CHOLMOD)
+     set(CHOLMOD_FOUND TRUE)
+     message(STATUS "Found CHOLMOD")
+diff --git a/cmake/FindDependencies.cmake b/cmake/FindDependencies.cmake
+index e26d5e9..6742d64 100644
+--- a/cmake/FindDependencies.cmake
++++ b/cmake/FindDependencies.cmake
+@@ -84,10 +84,11 @@ if(NOT TARGET SQLite3::SQLite3 AND TARGET SQLite::SQLite3)
+     add_library(SQLite3::SQLite3 ALIAS SQLite::SQLite3)
+ endif()
+ 
+-set(OpenGL_GL_PREFERENCE GLVND)
+-find_package(OpenGL ${COLMAP_FIND_TYPE})
+-
+-find_package(Glew ${COLMAP_FIND_TYPE})
++if(OPENGL_ENABLED)
++    set(OpenGL_GL_PREFERENCE GLVND)
++    find_package(OpenGL ${COLMAP_FIND_TYPE})
++    find_package(Glew ${COLMAP_FIND_TYPE})
++endif()
+ 
+ find_package(Git)
+ 

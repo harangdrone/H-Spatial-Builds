@@ -1,0 +1,44 @@
+{
+  "name": "hs-colmap-deps",
+  "version-string": "4.2.1",
+  "builtin-baseline": "b96df68c0580f97e0f8fd9ed66b77b4d9b6324ed",
+  "dependencies": [
+    "boost-algorithm",
+    "boost-graph",
+    "boost-heap",
+    "boost-program-options",
+    "boost-property-map",
+    "boost-property-tree",
+    "boost-unordered",
+    {
+      "name": "ceres",
+      "default-features": false,
+      "features": ["lapack", "schur"],
+      "platform": "osx"
+    },
+    {
+      "name": "ceres",
+      "default-features": false,
+      "features": ["eigensparse", "lapack", "schur"],
+      "platform": "!osx"
+    },
+    "eigen3",
+    "gflags",
+    "glog",
+    "metis",
+    {
+      "name": "suitesparse-cholmod",
+      "default-features": false,
+      "features": ["partition"]
+    },
+    {
+      "name": "openimageio",
+      "default-features": false
+    },
+    "sqlite3",
+    "pugixml"
+  ],
+  "overrides": [
+    { "name": "opencolorio", "version": "2.5.2" }
+  ]
+}

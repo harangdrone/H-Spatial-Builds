@@ -1,0 +1,84 @@
+name: COLMAP
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["colmap/**", "tools/**", ".github/workflows/colmap.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: colmap-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 300
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: C:\vc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: New-Item -ItemType Directory -Force C:\vc | Out-Null
+      - uses: actions/cache@v4
+        with:
+          path: C:\vc
+          key: vcpkg-win-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/x64-windows-hs.cmake', 'colmap/versions.env') }}
+          restore-keys: vcpkg-win-
+      - name: Build
+        run: colmap\build-windows.ps1 C:\w out
+      - name: Check components
+        run: python tools/check_bundle.py --licenses out/colmap
+      - name: Pack
+        run: |
+          Compress-Archive -Path out\colmap -DestinationPath hs-colmap-x86_64-pc-windows-msvc.zip
+          (Get-FileHash hs-colmap-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash.ToLower() + "  hs-colmap-x86_64-pc-windows-msvc.zip" | Out-File -Encoding ascii hs-colmap-x86_64-pc-windows-msvc.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hs-colmap-x86_64-pc-windows-msvc
+          path: hs-colmap-x86_64-pc-windows-msvc.zip*
+          retention-days: 14
+      - name: Keep the logs of a failed build
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-windows
+          path: |
+            C:\w\bt\**\*.log
+            C:\w\build\CMakeFiles\*.log
+          retention-days: 5
+
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 300
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: /Users/runner/vc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: mkdir -p /Users/runner/vc
+      - uses: actions/cache@v4
+        with:
+          path: /Users/runner/vc
+          key: vcpkg-mac-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/arm64-osx-hs.cmake', 'colmap/versions.env') }}
+          restore-keys: vcpkg-mac-
+      - name: Build
+        run: colmap/build-macos.sh "$RUNNER_TEMP/w" out
+      - name: Check components
+        run: python tools/check_bundle.py --licenses out/colmap
+      - name: Pack
+        run: |
+          tar -cJf hs-colmap-aarch64-apple-darwin.tar.xz -C out colmap
+          shasum -a 256 hs-colmap-aarch64-apple-darwin.tar.xz > hs-colmap-aarch64-apple-darwin.tar.xz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hs-colmap-aarch64-apple-darwin
+          path: hs-colmap-aarch64-apple-darwin.tar.xz*
+          retention-days: 14
