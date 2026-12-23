@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["colmap/**", "tools/collect_licenses.py", "tools/collect_sources.py", "tools/check_bundle.py", "licenses/**", ".github/workflows/colmap.yml"]
+    paths: ["colmap/**", "tools/collect_licenses.py", "tools/collect_sources.py", "tools/check_bundle.py", "tools/sha256.py", "licenses/**", ".github/workflows/colmap.yml"]
 
 permissions:
   contents: read
@@ -43,9 +43,8 @@ jobs:
       - name: Pack
         run: |
           Compress-Archive -Path out\colmap -DestinationPath hs-colmap-x86_64-pc-windows-msvc.zip
-          (Get-FileHash hs-colmap-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash.ToLower() + "  hs-colmap-x86_64-pc-windows-msvc.zip" | Out-File -Encoding ascii hs-colmap-x86_64-pc-windows-msvc.zip.sha256
           Move-Item out\hs-colmap-x86_64-pc-windows-msvc-source.tar .
-          (Get-FileHash hs-colmap-x86_64-pc-windows-msvc-source.tar -Algorithm SHA256).Hash.ToLower() + "  hs-colmap-x86_64-pc-windows-msvc-source.tar" | Out-File -Encoding ascii hs-colmap-x86_64-pc-windows-msvc-source.tar.sha256
+          python tools/sha256.py hs-colmap-x86_64-pc-windows-msvc.zip hs-colmap-x86_64-pc-windows-msvc-source.tar
       - uses: actions/upload-artifact@v4
         with:
           name: hs-colmap-x86_64-pc-windows-msvc

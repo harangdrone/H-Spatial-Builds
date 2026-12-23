@@ -33,7 +33,8 @@ python tools/check_bundle.py --licenses <output folder>/colmap
 
 - Source: the unchanged official FFmpeg release named in `ffmpeg/versions.env` (address and checksum in `ffmpeg/build-ffmpeg.sh`).
 - Options: `ffmpeg/options.txt`. No external libraries, no encoders, no muxers, no network. Only the decoders listed there
-  are built; nothing of H.265 (HEVC), H.266 (VVC), EVC or LCEVC is, and the build stops if the configuration enables any of it.
+  are built. No decoder or parser for H.265 (HEVC), H.266 (VVC), EVC or LCEVC is built, and the build stops if the
+  configuration enables one.
   FFmpeg reports its license for this configuration as LGPL version 2.1 or later.
 - The libraries are shared libraries inside the PyAV wheel, so they can be replaced by another build of the same version.
 - The wheel carries the FFmpeg license texts and the build notes in `av/ffmpeg-licenses`.

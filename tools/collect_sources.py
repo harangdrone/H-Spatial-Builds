@@ -9,6 +9,11 @@
   --tree name=dir   adds a source folder (without .git) as <name>/
   --file            adds a file to files/
 The scripts of this repository at the current commit are always added as h-spatial-builds/.
+
+    collect_sources.py --fix <existing.tar> <out.tar>
+
+rewrites an archive made earlier with the rules of STRIP below (files that may not be passed on are taken out of a
+source archive); everything else is copied unchanged.
 """
 import argparse
 import hashlib
@@ -29,9 +34,95 @@ ap.add_argument("--versioned", help="vcpkg buildtrees/versioning_/versions: the 
 ap.add_argument("--tree", action="append", default=[])
 ap.add_argument("--file", action="append", default=[])
 ap.add_argument("--note")
-a = ap.parse_args()
+FIX = len(sys.argv) == 4 and sys.argv[1] == "--fix"
+a = None if FIX else ap.parse_args()
 here = Path(__file__).resolve().parent.parent
 notes, count = [], 0
+
+
+# Files that are taken out of a downloaded source archive before it is passed on, with the reason.
+STRIP = {
+    "clapack-3.2.1.tgz": dict(
+        url="https://www.netlib.org/clapack/clapack-3.2.1-CMAKE.tgz", drop=("INSTALL/psfig.tex",),
+        why="a TeX macro file of the documentation whose notice allows distribution for non-commercial purposes only; the build does not use it"),
+}
+NEVER = re.compile(r"(^|/)psfig\.tex$", re.I)          # must not be inside any source archive of the bundle
+
+
+def stripped(name, data):
+    """The archive without the files named in STRIP, and the note for the README."""
+    import gzip
+    import io
+    rule, out, gone = STRIP[name], io.BytesIO(), []
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as src, gzip.GzipFile(fileobj=out, mode="wb", mtime=0) as gz, \
+            tarfile.open(fileobj=gz, mode="w", format=src.format or tarfile.GNU_FORMAT) as dst:
+        for m in src:
+            if any(m.name.endswith("/" + d) or m.name == d for d in rule["drop"]):
+                gone.append(m.name)
+                continue
+            dst.addfile(m, src.extractfile(m) if m.isfile() else None)
+    if len(gone) != len(rule["drop"]):
+        sys.exit(f"{name}: expected to take out {rule['drop']}, found {gone}")
+    new = out.getvalue()
+    note = [f"    {name} is NOT the original download: {', '.join(gone)} was taken out ({rule['why']}).",
+            f"      original: {rule['url']}  sha256 {hashlib.sha256(data).hexdigest()}",
+            f"      this file: sha256 {hashlib.sha256(new).hexdigest()}  ({len(new)} bytes). Its checksum differs from the SHA512 in",
+            f"      vcpkg/ports/{name.split('-')[0]}/portfile.cmake; to build with vcpkg, fetch the original from the address above."]
+    return new, note
+
+
+def inner_names(name, data):
+    """Member names of a source archive (empty when it is not an archive)."""
+    import io
+    import zipfile
+    try:
+        if name.lower().endswith(".zip"):
+            return zipfile.ZipFile(io.BytesIO(data)).namelist()
+        if re.search(r"\.(tar\.(gz|xz|bz2)|tgz|tar)$", name, re.I):
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as t:
+                return t.getnames()
+    except Exception as e:  # noqa: BLE001
+        sys.exit(f"cannot read the source archive {name}: {e}")
+    return []
+
+
+def add_bytes(tar, arcname, data):
+    import io
+    ti = tarfile.TarInfo(arcname)
+    ti.size, ti.mode = len(data), 0o644
+    tar.addfile(ti, io.BytesIO(data))
+
+
+def fix(old, new):
+    notes = []
+    with tarfile.open(old) as src, tarfile.open(new, "w") as dst:
+        readme = None
+        for m in src:
+            base = m.name.rsplit("/", 1)[-1]
+            if m.name == "README.txt":
+                readme = src.extractfile(m).read().decode("utf-8")
+                continue
+            if m.isfile() and m.name.startswith("vcpkg/downloads/"):
+                data = src.extractfile(m).read()
+                if base in STRIP:
+                    data, note = stripped(base, data)
+                    notes += note
+                bad = [n for n in inner_names(base, data) if NEVER.search(n)]
+                if bad:
+                    sys.exit(f"{base} contains a file that must not be passed on: {bad[0]}")
+                add_bytes(dst, m.name, data)
+                continue
+            dst.addfile(m, src.extractfile(m) if m.isfile() else None)
+        if readme is None:
+            sys.exit("no README.txt in the archive")
+        for base in STRIP:                                # the old line of the stripped archive carries the checksum of the original
+            readme = re.sub(rf"^    [0-9a-f]{{64}}  {re.escape(base)}  \(\d+ bytes\)\n", "", readme, flags=re.M)
+        mark = "  archives of build tools, not included:"
+        if notes and mark not in readme:
+            sys.exit("cannot place the note in README.txt")
+        readme = readme.replace(mark, "\n".join(notes) + "\n" + mark) if notes else readme
+        add_bytes(dst, "README.txt", readme.encode("utf-8"))
+    print(f"{new}: {Path(new).stat().st_size // 1048576} MB, {len(notes) // 4} archive(s) changed")
 
 
 def sha(f):
@@ -63,6 +154,10 @@ def skip_git(ti):
     return None if "/.git/" in ti.name + "/" or ti.name.endswith("/.git") else plain(ti)
 
 
+if FIX:
+    fix(sys.argv[2], sys.argv[3])
+    sys.exit(0)
+
 with tarfile.open(a.out, "w") as tar:
     rev = subprocess.run(["git", "-C", str(here), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     for f in subprocess.run(["git", "-C", str(here), "ls-files"], capture_output=True, text=True, check=True).stdout.splitlines():
@@ -80,8 +175,16 @@ with tarfile.open(a.out, "w") as tar:
             if TOOLS.match(f.name):
                 left.append(f.name)
                 continue
-            tar.add(f, f"vcpkg/downloads/{f.name}", filter=plain)
-            notes.append(f"    {sha(f)}  {f.name}  ({f.stat().st_size} bytes)")
+            data = f.read_bytes()
+            if f.name in STRIP:
+                data, note = stripped(f.name, data)
+                notes += note
+            else:
+                notes.append(f"    {hashlib.sha256(data).hexdigest()}  {f.name}  ({len(data)} bytes)")
+            bad = [n for n in inner_names(f.name, data) if NEVER.search(n)]
+            if bad:
+                sys.exit(f"{f.name} contains a file that must not be passed on: {bad[0]}")
+            add_bytes(tar, f"vcpkg/downloads/{f.name}", data)
             count += 1
         notes += ["  archives of build tools, not included:"] + [f"    {n}" for n in left]
         names, built = set(), {}
