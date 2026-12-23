@@ -24,7 +24,7 @@ jobs:
       - name: Test
         run: python media/test_media.py out\hs-media\hs-media.exe
       - name: Check components
-        run: python tools/check_bundle.py out
+        run: python tools/check_bundle.py --no-local-paths out
       - name: Pack
         run: |
           Compress-Archive -Path out\hs-media -DestinationPath hs-media-x86_64-pc-windows-msvc.zip
@@ -36,7 +36,8 @@ jobs:
           retention-days: 14
 
   macos:
-    runs-on: macos-26
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +46,7 @@ jobs:
       - name: Test
         run: python3 media/test_media.py out/hs-media/hs-media --need-hevc
       - name: Check components
-        run: python3 tools/check_bundle.py out
+        run: python3 tools/check_bundle.py --no-local-paths out
       - name: Pack
         run: |
           COPYFILE_DISABLE=1 tar --no-xattrs -cJf hs-media-aarch64-apple-darwin.tar.xz -C out hs-media

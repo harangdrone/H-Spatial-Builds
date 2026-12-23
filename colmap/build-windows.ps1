@@ -44,7 +44,7 @@ $VS = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $Redist = Get-ChildItem "$VS\VC\Redist\MSVC" -Directory | Where-Object { Test-Path "$($_.FullName)\x64\Microsoft.VC143.CRT" } | Sort-Object Name | Select-Object -Last 1
 Get-ChildItem "$($Redist.FullName)\x64\Microsoft.VC143.CRT\*.dll" | Where-Object { $_.Name -match '^(msvcp140|vcruntime140)' } | Copy-Item -Destination "$P\bin\"
 Copy-Item "$($Redist.FullName)\x64\Microsoft.VC143.OpenMP\vcomp140.dll" "$P\bin\"
-Run python "$Here\..\tools\collect_licenses.py" $P --installed "$W\installed\$Triplet" --colmap "$W\colmap" --deps "$W\build\_deps"
+Run python "$Here\..\tools\collect_licenses.py" $P --installed "$W\installed\$Triplet" --colmap "$W\colmap" --deps "$W\build\_deps" --command "colmap\build-windows.ps1 <work folder> <output folder> (GitHub Actions, windows-2022, Visual Studio 2022)"
 "The msvcp140*.dll, vcruntime140*.dll and vcomp140.dll files in bin are the Microsoft Visual C++ runtime ($($Redist.Name)), copied from the redistributable folder of Visual Studio and distributed under the Microsoft Visual Studio license terms for distributable code." | Out-File -Encoding utf8 "$P\licenses\microsoft-visual-cpp-runtime.txt"
 & "$W\vcpkg\vcpkg.exe" list "--x-install-root=$W\installed" | Out-File -Encoding utf8 "$P\licenses\_library-versions.txt"
 $OldPath = $env:PATH; $env:PATH = "$env:SystemRoot\System32"     # the program must start with nothing but Windows on PATH

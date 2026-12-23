@@ -50,6 +50,9 @@ and the reason. `python media/test_media.py <program>` runs it on the small draw
 libraries (Python extension modules are checked by the package they belong to), when a file carries the marker of a
 component that is not on that list, or when a required license text is missing.
 The workflows upload a package only after this check passes.
+With `--no-local-paths` it also fails when a file carries a path of the build machine (a home folder, the user name, a
+Homebrew folder). The macOS packages are built with the same scripts from a clean checkout of a published commit, in a
+work folder outside any home folder such as `/private/tmp/hsb`; `BUILD-INFO.txt` records the commit and the build environment.
 
 ## Licenses
 

@@ -4,6 +4,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; W="$(mkdir -p "$1" && cd "$1" && pwd)"; P="$(mkdir -p "$2" && cd "$2" && pwd)"
 . "$HERE/versions.env"
+[ -z "$(git -C "$HERE" status --porcelain --untracked-files=no)" ] || { echo "the build scripts have changes that are not committed"; exit 1; }
 cd "$W"
 T="ffmpeg-$FFMPEG_VERSION.tar.xz"
 [ -f "$T" ] || curl -sfLO "https://ffmpeg.org/releases/$T"
@@ -39,7 +40,8 @@ mkdir -p "$P/licenses"
 cp LICENSE.md COPYING.LGPLv2.1 COPYING.LGPLv3 "$P/licenses/"
 { echo "FFmpeg $FFMPEG_VERSION, built from the unchanged official source"
   echo "Source: https://ffmpeg.org/releases/$T (sha256 $FFMPEG_SHA256)"
-  echo "Build script: https://github.com/harangdrone/H-Spatial-Builds (ffmpeg/build-ffmpeg.sh)"
+  echo "Built from https://github.com/harangdrone/H-Spatial-Builds at commit $(git -C "$HERE" rev-parse HEAD) (ffmpeg/build-ffmpeg.sh)"
+  echo "Build environment: $(uname -srm); $(cc --version 2>/dev/null | head -1 || gcc --version | head -1)$([ "$(uname -s)" = Darwin ] && echo "; Xcode $(xcodebuild -version 2>/dev/null | tr '\n' ' '); SDK $(xcrun --show-sdk-version 2>/dev/null)")"
   echo "Configure options: $(tr -d '\r' < "$HERE/options.txt" | tr '\n' ' ')${EXTRA[*]}"
   echo "The libraries are linked dynamically and can be replaced by a build of the same version."
 } > "$P/licenses/FFMPEG-BUILD.txt"

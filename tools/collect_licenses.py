@@ -4,6 +4,7 @@
     collect_licenses.py <package> --installed <vcpkg installed/triplet> --colmap <source> --deps <build/_deps> [--extra name=file ...]
 """
 import argparse
+import platform
 import re
 import shutil
 import subprocess
@@ -16,6 +17,7 @@ ap.add_argument("--installed")
 ap.add_argument("--colmap")
 ap.add_argument("--deps")
 ap.add_argument("--extra", action="append", default=[])
+ap.add_argument("--command", action="append", default=[])
 a = ap.parse_args()
 
 out = Path(a.package) / "licenses"
@@ -48,8 +50,25 @@ for e in a.extra:
     n += 1
 
 here = Path(__file__).resolve().parent.parent
-rev = subprocess.run(["git", "-C", str(here), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-info = ["Built by https://github.com/harangdrone/H-Spatial-Builds" + (f" at commit {rev}" if rev else ""), ""]
+
+
+def sh(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=60).stdout.strip()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+if sh("git", "-C", str(here), "status", "--porcelain", "--untracked-files=no"):
+    sys.exit("the build scripts have changes that are not committed")
+rev = sh("git", "-C", str(here), "rev-parse", "HEAD")
+env = ["System: " + platform.platform(), "Python: " + sys.version.split()[0], "CMake: " + (sh("cmake", "--version").splitlines() or [""])[0]]
+if sys.platform == "darwin":
+    env += ["Xcode: " + " ".join(sh("xcodebuild", "-version").split()), "macOS SDK: " + sh("xcrun", "--show-sdk-version"),
+            "Compiler: " + (sh("cc", "--version").splitlines() or [""])[0]]
+info = ["Built from https://github.com/harangdrone/H-Spatial-Builds at commit " + rev, ""]
+info += ["[build environment]"] + env + [""]
+info += ["[commands]"] + (a.command or ["see colmap/build-macos.sh and colmap/build-windows.ps1 at this commit"]) + [""]
 info += ["[colmap/versions.env]", (here / "colmap/versions.env").read_text().strip(), ""]
 info += ["[colmap/cmake-options.txt]", (here / "colmap/cmake-options.txt").read_text().strip(), ""]
 info += ["Patches applied to the COLMAP source: " + ", ".join(p.name for p in sorted((here / "colmap/patches").glob("*.patch"))),

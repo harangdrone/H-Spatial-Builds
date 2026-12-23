@@ -42,7 +42,7 @@ jobs:
       - name: Check components
         run: |
           python -m zipfile -e (Get-ChildItem wheel\av-*.whl).FullName unpacked
-          python tools/check_bundle.py unpacked
+          python tools/check_bundle.py --no-local-paths unpacked
       - name: Pack
         run: |
           Get-ChildItem wheel\av-*.whl | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + "  " + $_.Name | Out-File -Encoding ascii ($_.FullName + ".sha256") }
@@ -57,6 +57,7 @@ jobs:
           retention-days: 14
 
   macos:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 120
     steps:
@@ -65,31 +66,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build FFmpeg
-        run: ffmpeg/build-ffmpeg.sh "$RUNNER_TEMP/w" "$RUNNER_TEMP/ff"
-      - name: Build PyAV
-        run: |
-          . ffmpeg/versions.env
-          python -m pip install --upgrade pip delocate pkgconf
-          export PKG_CONFIG=pkgconf PKG_CONFIG_PATH="$RUNNER_TEMP/ff/lib/pkgconfig" MACOSX_DEPLOYMENT_TARGET=12.0
-          python -m pip wheel "av==$PYAV_VERSION" --no-binary av --no-deps --no-cache-dir -w raw
-          DYLD_LIBRARY_PATH="$RUNNER_TEMP/ff/lib" delocate-wheel -w fixed raw/av-*.whl
-          python ffmpeg/add_licenses.py fixed/av-*.whl "$RUNNER_TEMP/ff/licenses" wheel
-          python -m wheel tags --platform-tag macosx_12_0_arm64 --remove wheel/av-*.whl
-          python -m pip install wheel/av-*.whl
-      - name: Test
-        run: python ffmpeg/test_av.py
-      - name: Check components
-        run: |
-          python -m zipfile -e wheel/av-*.whl unpacked
-          python tools/check_bundle.py unpacked
+        run: ffmpeg/build-ffmpeg.sh /private/tmp/hsb/fw /private/tmp/hsb/ff
+      - name: Build, test and check PyAV
+        run: ffmpeg/build-pyav-macos.sh /private/tmp/hsb/fw /private/tmp/hsb/ff wheel
       - name: Pack
-        run: |
-          cd wheel && for f in av-*.whl; do shasum -a 256 "$f" > "$f.sha256"; done
-          cp "$RUNNER_TEMP/ff/licenses/FFMPEG-BUILD.txt" FFMPEG-BUILD-macos.txt
-          cd .. && . ffmpeg/versions.env
-          python -m pip download "av==$PYAV_VERSION" --no-binary av --no-deps --no-cache-dir -d sdist
-          python tools/collect_sources.py wheel/hs-pyav-macos-source.tar --file "$RUNNER_TEMP"/ff/ffmpeg-*-source.tar.xz --file sdist/av-* --file "$RUNNER_TEMP/ff/licenses/FFMPEG-BUILD.txt" --note ffmpeg/SOURCE-NOTE.txt
-          rm wheel/*.README.txt
+        run: cd wheel && for f in av-*.whl *.tar; do shasum -a 256 "$f" > "$f.sha256"; done
       - uses: actions/upload-artifact@v4
         with:
           name: pyav-macos

@@ -54,7 +54,8 @@ for r in $(otool -l "$P/bin/colmap" | awk '/LC_RPATH/{f=1} f&&/ path /{print $2;
 install_name_tool -add_rpath @executable_path/../lib "$P/bin/colmap"
 strip -x "$P/bin/colmap"; codesign --force --sign - "$P/bin/colmap"
 python3 "$HERE/../tools/collect_licenses.py" "$P" --installed "$W/installed/$TRIPLET" --colmap "$W/colmap" --deps "$W/build/_deps" \
-  --extra "llvm-openmp=$W/omp/openmp-$LLVM_OPENMP_VERSION.src/LICENSE.TXT"
+  --extra "llvm-openmp=$W/omp/openmp-$LLVM_OPENMP_VERSION.src/LICENSE.TXT" \
+  --command "colmap/build-macos.sh <work folder> <output folder>, run in an empty work folder"
 "$W/vcpkg/vcpkg" list --x-install-root="$W/installed" > "$P/licenses/_library-versions.txt"
 env -i "$P/bin/colmap" help | head -1
 

@@ -39,7 +39,7 @@ jobs:
             C:\w\vcpkg\downloads
           key: vcpkg2-win-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/x64-windows-hs.cmake', 'colmap/versions.env') }}
       - name: Check components
-        run: python tools/check_bundle.py --licenses out/colmap
+        run: python tools/check_bundle.py --licenses --no-local-paths out/colmap
       - name: Pack
         run: |
           Compress-Archive -Path out\colmap -DestinationPath hs-colmap-x86_64-pc-windows-msvc.zip
@@ -62,6 +62,7 @@ jobs:
           retention-days: 5
 
   macos:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 300
     env:
@@ -77,20 +78,20 @@ jobs:
         with:
           path: |
             /Users/runner/vc
-            ${{ runner.temp }}/w/vcpkg/downloads
+            /private/tmp/hsb/w/vcpkg/downloads
           key: vcpkg2-mac-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/arm64-osx-hs.cmake', 'colmap/versions.env') }}
       - name: Build
-        run: colmap/build-macos.sh "$RUNNER_TEMP/w" out
+        run: colmap/build-macos.sh /private/tmp/hsb/w out
       - name: Keep the built libraries for the next run
         if: always() && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             /Users/runner/vc
-            ${{ runner.temp }}/w/vcpkg/downloads
+            /private/tmp/hsb/w/vcpkg/downloads
           key: vcpkg2-mac-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/arm64-osx-hs.cmake', 'colmap/versions.env') }}
       - name: Check components
-        run: python tools/check_bundle.py --licenses out/colmap
+        run: python tools/check_bundle.py --licenses --no-local-paths out/colmap
       - name: Pack
         run: |
           COPYFILE_DISABLE=1 tar --no-xattrs -cJf hs-colmap-aarch64-apple-darwin.tar.xz -C out colmap
