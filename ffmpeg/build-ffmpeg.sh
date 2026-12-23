@@ -12,7 +12,7 @@ rm -rf "ffmpeg-$FFMPEG_VERSION" && tar xf "$T" && cd "ffmpeg-$FFMPEG_VERSION"
 case "$(uname -s)" in
   Darwin) export MACOSX_DEPLOYMENT_TARGET=12.0
           EXTRA=(--enable-videotoolbox --extra-cflags=-mmacosx-version-min=12.0 --extra-ldflags=-mmacosx-version-min=12.0) ;;
-  *)      EXTRA=(--arch=x86_64 --target-os=mingw64 --enable-w32threads --disable-pthreads --enable-d3d11va --enable-dxva2 --extra-ldflags=-static-libgcc) ;;
+  *)      EXTRA=(--arch=x86_64 --target-os=mingw64 --enable-w32threads --disable-pthreads --enable-d3d11va --enable-dxva2 --disable-filter=gfxcapture --extra-ldflags=-static-libgcc) ;;
 esac
 ./configure --prefix="$P" $(tr -d '\r' < "$HERE/options.txt" | tr '\n' ' ') "${EXTRA[@]}"
 grep -E "^License" ffbuild/config.log || true
@@ -22,8 +22,9 @@ if [ "$(uname -s)" != Darwin ]; then
   # the libraries of the compiler package that the DLLs load (zlib ...) go next to them, with their license texts
   for d in $(objdump -p "$P"/bin/*.dll | awk '/DLL Name/{print $3}' | sort -u); do
     if [ -f "/mingw64/bin/$d" ]; then
-      cp "/mingw64/bin/$d" "$P/bin/"; echo "bundled $d"
-      case "$d" in zlib1.dll) mkdir -p "$P/licenses" && cp /mingw64/share/licenses/zlib/LICENSE "$P/licenses/zlib-LICENSE.txt" ;; esac
+      pkg="$(pacman -Qqo "/mingw64/bin/$d")"; short="${pkg#mingw-w64-x86_64-}"
+      cp "/mingw64/bin/$d" "$P/bin/"; echo "bundled $d ($pkg)"
+      mkdir -p "$P/licenses/$short" && cp -r "/mingw64/share/licenses/$short/." "$P/licenses/$short/"
     fi
   done
 fi
