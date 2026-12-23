@@ -1,0 +1,35 @@
+name: hs-media
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["media/**", ".github/workflows/media.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build
+        shell: cmd
+        run: media\build-windows.cmd out
+      - name: Test
+        run: python media/test_media.py out\hs-media\hs-media.exe
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: media/build-macos.sh out
+      - name: Test
+        run: python3 media/test_media.py out/hs-media/hs-media --need-hevc
