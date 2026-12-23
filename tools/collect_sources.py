@@ -48,8 +48,15 @@ def plain(ti):                      # no owner names of the build machine in the
     return ti
 
 
-def skip_tools(ti):                 # vcpkg/scripts without downloaded tool binaries
-    return None if re.search(r"\.(exe|dll|zip|7z|msi)$", ti.name, re.I) else plain(ti)
+def port_version(d):                # "version#port-version" of a port folder, as vcpkg list prints it
+    import json
+    j = json.loads((d / "vcpkg.json").read_text(encoding="utf-8"))
+    v = next(j[k] for k in ("version", "version-semver", "version-date", "version-string") if k in j)
+    return f"{v}#{j['port-version']}" if j.get("port-version") else v
+
+
+def skip_tools(ti):                 # vcpkg/scripts without downloaded tool binaries and without vcpkg's own test recipes
+    return None if re.search(r"\.(exe|dll|zip|7z|msi)$|/scripts/test_ports(/|$)", ti.name, re.I) else plain(ti)
 
 
 def skip_git(ti):
@@ -77,17 +84,20 @@ with tarfile.open(a.out, "w") as tar:
             notes.append(f"    {sha(f)}  {f.name}  ({f.stat().st_size} bytes)")
             count += 1
         notes += ["  archives of build tools, not included:"] + [f"    {n}" for n in left]
-        names = set()
+        names, built = set(), {}
         if a.installed_list:
             for line in Path(a.installed_list).read_text(encoding="utf-8-sig", errors="replace").splitlines():
                 m = re.match(r"([a-z0-9][a-z0-9+_.-]*?)(\[[^\]]*\])?:", line.strip())
                 if m:
                     names.add(m.group(1))
+                    w = line.split()
+                    if not m.group(2) and len(w) > 1 and re.match(r"[0-9a-z]", w[1]):
+                        built[m.group(1)] = w[1]              # version#port-version as vcpkg lists it
         vers = Path(a.versioned) if a.versioned else None
         for n in sorted(names):
-            used = sorted(d for d in (vers / n).iterdir() if d.is_dir()) if vers and (vers / n).is_dir() else []
-            if len(used) > 1:
-                sys.exit(f"more than one recipe version of {n} in {vers}")
+            used = [d for d in sorted((vers / n).iterdir()) if d.is_dir() and port_version(d) == built.get(n)] if vers and (vers / n).is_dir() else []
+            if vers and len(used) != 1:
+                sys.exit(f"cannot tell which recipe of {n} {built.get(n)} was built ({len(used)} found in {vers})")
             src = used[0] if used else v / "ports" / n          # the recipe of the version that was built
             if src.is_dir():
                 tar.add(src, f"vcpkg/ports/{n}", filter=plain)
