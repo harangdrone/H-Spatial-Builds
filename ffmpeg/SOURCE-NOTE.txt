@@ -1,0 +1,9 @@
+How to build the libraries again from this archive
+--------------------------------------------------
+files/ffmpeg-<version>-source.tar.xz   the unchanged official FFmpeg source
+files/av-<version>.tar.gz              the PyAV source
+files/FFMPEG-BUILD.txt                 the configure options that were used
+
+Run h-spatial-builds/ffmpeg/build-ffmpeg.sh <work folder> <install folder> (put the FFmpeg archive into the work folder
+to build without fetching). The FFmpeg libraries are shared libraries inside the PyAV wheel (av.libs on Windows,
+av/.dylibs on macOS): a build of the same FFmpeg version, with your changes, can be put in their place.

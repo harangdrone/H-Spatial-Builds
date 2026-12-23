@@ -1,0 +1,12 @@
+Parts of this COLMAP package are under the GNU Lesser General Public License, version 2.1 or later
+(full text: LGPL-2.1.txt in this folder):
+
+  - SuiteSparse CHOLMOD: the Check, Cholesky and Partition modules (suitesparse-cholmod.txt).
+    No GPL module of SuiteSparse (Supernodal, MatrixOps, Modify, GPU, SPQR) is built.
+  - GKlib, used by METIS: gk_mksort.h and getopt.c, and on Windows gkregex.c, which come from the
+    GNU C Library (gklib.txt).
+
+These libraries are linked statically into the colmap program. The complete source of the program and of
+every library, the patches, and the scripts that build it are published with each release of
+https://github.com/harangdrone/H-Spatial-Builds (hs-colmap-<platform>-source.tar), so you can change
+these libraries and build the program again. BUILD-INFO.txt names the exact versions and options.

@@ -16,6 +16,10 @@ case "$(uname -s)" in
 esac
 ./configure --prefix="$P" $(tr -d '\r' < "$HERE/options.txt" | tr '\n' ' ') "${EXTRA[@]}"
 grep -E "^License" ffbuild/config.log || true
+# stop when anything of H.265 (HEVC), H.266 (VVC), EVC or LCEVC is switched on
+if grep -E "^#define CONFIG_[A-Z0-9_]*(HEVC|H265|VVC|H266|EVC|LCEVC)[A-Z0-9_]* 1" config.h config_components.h; then
+  echo "a codec that must not be built is enabled"; exit 1
+fi
 make -j"$(getconf _NPROCESSORS_ONLN)"
 make install
 if [ "$(uname -s)" != Darwin ]; then
@@ -28,6 +32,8 @@ if [ "$(uname -s)" != Darwin ]; then
     fi
   done
 fi
+# the source this build was made from, to be published next to the libraries
+cp "$W/$T" "$P/ffmpeg-$FFMPEG_VERSION-source.tar.xz"
 # what a receiver of the libraries needs: the license texts, where the source is, and how it was built
 mkdir -p "$P/licenses"
 cp LICENSE.md COPYING.LGPLv2.1 COPYING.LGPLv3 "$P/licenses/"

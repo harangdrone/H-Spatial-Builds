@@ -13,14 +13,14 @@ print(meta["configuration"])
 bad = 0
 if "LGPL" not in meta["license"] or "--enable-gpl" in meta["configuration"] or "--enable-nonfree" in meta["configuration"]:
     print("FAILED: not an LGPL build"); bad += 1
-for name in ("hevc", "vvc", "libx264", "libx265", "libmp3lame"):
+for name in ("hevc", "vvc", "evc", "lcevc", "libx264", "libx265", "libmp3lame"):
     for mode in "rw":
         try:
             av.codec.Codec(name, mode)
             print(f"FAILED: codec {name} ({mode}) is present"); bad += 1
         except Exception:  # noqa: BLE001
             pass
-for name in ("h264", "mjpeg", "prores", "vp9", "mpeg4"):
+for name in ("h264", "mjpeg", "prores", "vp9", "mpeg4", "mpeg2video", "dnxhd"):
     try:
         av.codec.Codec(name, "r")
     except Exception:  # noqa: BLE001

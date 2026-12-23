@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["colmap/**", "tools/collect_licenses.py", "tools/check_bundle.py", ".github/workflows/colmap.yml"]
+    paths: ["colmap/**", "tools/collect_licenses.py", "tools/collect_sources.py", "tools/check_bundle.py", "licenses/**", ".github/workflows/colmap.yml"]
 
 permissions:
   contents: read
@@ -24,26 +24,32 @@ jobs:
       - uses: actions/cache/restore@v4
         id: cache
         with:
-          path: C:\vc
-          key: vcpkg-win-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/x64-windows-hs.cmake', 'colmap/versions.env') }}
+          path: |
+            C:\vc
+            C:\w\vcpkg\downloads
+          key: vcpkg2-win-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/x64-windows-hs.cmake', 'colmap/versions.env') }}
       - name: Build
         run: colmap\build-windows.ps1 C:\w out
       - name: Keep the built libraries for the next run
         if: always() && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: C:\vc
-          key: vcpkg-win-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/x64-windows-hs.cmake', 'colmap/versions.env') }}
+          path: |
+            C:\vc
+            C:\w\vcpkg\downloads
+          key: vcpkg2-win-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/x64-windows-hs.cmake', 'colmap/versions.env') }}
       - name: Check components
         run: python tools/check_bundle.py --licenses out/colmap
       - name: Pack
         run: |
           Compress-Archive -Path out\colmap -DestinationPath hs-colmap-x86_64-pc-windows-msvc.zip
           (Get-FileHash hs-colmap-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash.ToLower() + "  hs-colmap-x86_64-pc-windows-msvc.zip" | Out-File -Encoding ascii hs-colmap-x86_64-pc-windows-msvc.zip.sha256
+          Move-Item out\hs-colmap-x86_64-pc-windows-msvc-source.tar .
+          (Get-FileHash hs-colmap-x86_64-pc-windows-msvc-source.tar -Algorithm SHA256).Hash.ToLower() + "  hs-colmap-x86_64-pc-windows-msvc-source.tar" | Out-File -Encoding ascii hs-colmap-x86_64-pc-windows-msvc-source.tar.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: hs-colmap-x86_64-pc-windows-msvc
-          path: hs-colmap-x86_64-pc-windows-msvc.zip*
+          path: hs-colmap-x86_64-pc-windows-msvc*
           retention-days: 14
       - name: Keep the logs of a failed build
         if: failure()
@@ -69,24 +75,30 @@ jobs:
       - uses: actions/cache/restore@v4
         id: cache
         with:
-          path: /Users/runner/vc
-          key: vcpkg-mac-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/arm64-osx-hs.cmake', 'colmap/versions.env') }}
+          path: |
+            /Users/runner/vc
+            ${{ runner.temp }}/w/vcpkg/downloads
+          key: vcpkg2-mac-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/arm64-osx-hs.cmake', 'colmap/versions.env') }}
       - name: Build
         run: colmap/build-macos.sh "$RUNNER_TEMP/w" out
       - name: Keep the built libraries for the next run
         if: always() && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: /Users/runner/vc
-          key: vcpkg-mac-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/arm64-osx-hs.cmake', 'colmap/versions.env') }}
+          path: |
+            /Users/runner/vc
+            ${{ runner.temp }}/w/vcpkg/downloads
+          key: vcpkg2-mac-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/arm64-osx-hs.cmake', 'colmap/versions.env') }}
       - name: Check components
         run: python tools/check_bundle.py --licenses out/colmap
       - name: Pack
         run: |
           COPYFILE_DISABLE=1 tar --no-xattrs -cJf hs-colmap-aarch64-apple-darwin.tar.xz -C out colmap
           shasum -a 256 hs-colmap-aarch64-apple-darwin.tar.xz > hs-colmap-aarch64-apple-darwin.tar.xz.sha256
+          mv out/hs-colmap-aarch64-apple-darwin-source.tar .
+          shasum -a 256 hs-colmap-aarch64-apple-darwin-source.tar > hs-colmap-aarch64-apple-darwin-source.tar.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: hs-colmap-aarch64-apple-darwin
-          path: hs-colmap-aarch64-apple-darwin.tar.xz*
+          path: hs-colmap-aarch64-apple-darwin*
           retention-days: 14

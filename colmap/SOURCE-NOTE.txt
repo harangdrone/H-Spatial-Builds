@@ -1,0 +1,13 @@
+How to build the program again from this archive
+------------------------------------------------
+colmap/                 the COLMAP source with the patches of h-spatial-builds/colmap/patches already applied
+colmap-fetched/         libraries that the COLMAP build fetches itself (faiss, PoseLib)
+vcpkg/downloads/        the source archives of all other libraries; vcpkg/ports/ holds their build recipes and patches
+files/                  on macOS: the source of the LLVM OpenMP runtime
+
+1. Get vcpkg at the commit named above and copy vcpkg/downloads/ into its downloads folder (vcpkg then builds without fetching).
+2. Change whatever library you want: put your changed source archive or a changed port into vcpkg, or change colmap/.
+3. Run h-spatial-builds/colmap/build-macos.sh or build-windows.ps1 with a work folder; it uses the same options
+   (h-spatial-builds/colmap/cmake-options.txt, vcpkg.json and triplets/) as the published program.
+The libraries under the LGPL (parts of SuiteSparse CHOLMOD, files of GKlib) are linked statically; rebuilding with
+these steps produces a program with your changed version of them.

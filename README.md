@@ -18,6 +18,8 @@ Each engine is built from its public source with a fixed set of options, and a c
   from the list in `colmap/vcpkg.json`, and linked statically. SuiteSparse is built with its default modules only.
 - Each package contains `BUILD-INFO.txt`, the license text of every component in `licenses/`, and the list of library
   versions in `licenses/_library-versions.txt`.
+- Each build also produces `hs-colmap-<platform>-source.tar`: the COLMAP source, the source archives of every library as
+  vcpkg fetched them in that build, their vcpkg ports, and these scripts.
 
 Build it yourself:
 
@@ -30,8 +32,9 @@ python tools/check_bundle.py --licenses <output folder>/colmap
 ## FFmpeg and PyAV
 
 - Source: the unchanged official FFmpeg release named in `ffmpeg/versions.env` (address and checksum in `ffmpeg/build-ffmpeg.sh`).
-- Options: `ffmpeg/options.txt`. No external libraries, no encoders, no muxers, no network, and no H.265 (HEVC) or
-  H.266 (VVC) decoders. FFmpeg reports its license for this configuration as LGPL version 2.1 or later.
+- Options: `ffmpeg/options.txt`. No external libraries, no encoders, no muxers, no network. Only the decoders listed there
+  are built; nothing of H.265 (HEVC), H.266 (VVC), EVC or LCEVC is, and the build stops if the configuration enables any of it.
+  FFmpeg reports its license for this configuration as LGPL version 2.1 or later.
 - The libraries are shared libraries inside the PyAV wheel, so they can be replaced by another build of the same version.
 - The wheel carries the FFmpeg license texts and the build notes in `av/ffmpeg-licenses`.
 
@@ -44,11 +47,16 @@ and the reason. `python media/test_media.py <program>` runs it on the small draw
 ## Check
 
 `tools/check_bundle.py` looks at every native file of a build. It fails when a library is not on its list of reviewed
-libraries, when a file carries the marker of a component that is not on that list, or when the license texts are missing.
+libraries (Python extension modules are checked by the package they belong to), when a file carries the marker of a
+component that is not on that list, or when a required license text is missing.
 The workflows upload a package only after this check passes.
 
 ## Licenses
 
 The scripts and `hs-media` in this repository are under the Apache License 2.0 (`LICENSE`). The programs they build keep their own
 licenses: COLMAP is BSD-3-Clause, and the libraries it links are under BSD, MIT, Apache-2.0, Boost, zlib, MPL-2.0 and
-LGPL terms; FFmpeg is LGPL-2.1-or-later and PyAV is BSD-3-Clause. The exact texts ship inside each package.
+LGPL terms. The COLMAP package contains LGPL-2.1-or-later code: the Check, Cholesky and Partition modules of CHOLMOD, and
+files from the GNU C Library inside GKlib. It is linked statically. The complete source, the patches and these scripts are
+published with each release, so you can change those libraries and build the program again. No GPL module of SuiteSparse
+is built. FFmpeg is LGPL-2.1-or-later and PyAV is BSD-3-Clause; the FFmpeg libraries are separate shared libraries, and
+their source is published with each release as well. The exact texts ship inside each package.

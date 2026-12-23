@@ -45,3 +45,11 @@ Run python "$Here\..\tools\collect_licenses.py" $P --installed "$W\installed\$Tr
 & "$W\vcpkg\vcpkg.exe" list "--x-install-root=$W\installed" | Out-File -Encoding utf8 "$P\licenses\_library-versions.txt"
 $env:PATH = "$env:SystemRoot\System32"
 Run "$P\bin\colmap.exe" help | Select-Object -First 1
+
+# source of everything that went into the program
+& "$W\vcpkg\vcpkg.exe" list "--x-install-root=$W\installed" | Out-File -Encoding utf8 "$W\installed-list.txt"
+if (Test-Path "$W\build\_deps-src") { Remove-Item -Recurse -Force "$W\build\_deps-src" }
+New-Item -ItemType Directory -Force "$W\build\_deps-src" | Out-Null
+Get-ChildItem "$W\build\_deps" -Directory -Filter *-src | ForEach-Object { Copy-Item -Recurse $_.FullName "$W\build\_deps-src\" }
+Run python "$Here\..\tools\collect_sources.py" "$O\hs-colmap-x86_64-pc-windows-msvc-source.tar" --vcpkg "$W\vcpkg" --installed-list "$W\installed-list.txt" `
+  --tree "colmap=$W\colmap" --tree "colmap-fetched=$W\build\_deps-src" --note "$Here\SOURCE-NOTE.txt"

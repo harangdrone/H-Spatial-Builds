@@ -10,7 +10,11 @@
 --disable-devices
 --disable-bsfs
 --disable-debug
---disable-decoder=hevc,vvc
---disable-parser=hevc,vvc
---disable-hwaccel=hevc_videotoolbox,hevc_d3d11va,hevc_d3d11va2,hevc_d3d12va,hevc_dxva2,hevc_nvdec,hevc_vaapi,hevc_vdpau,hevc_vulkan,vvc_vaapi
---disable-demuxer=hevc,vvc
+--disable-decoders
+--enable-decoder=h264,mjpeg,mpeg4,mpeg2video,prores,dnxhd,vp8,vp9,av1,rawvideo
+--disable-parsers
+--enable-parser=h264,mjpeg,mpeg4video,mpegvideo,dnxhd,vp8,vp9,av1
+--disable-hwaccels
+--enable-hwaccel=h264_videotoolbox,h264_d3d11va,h264_d3d11va2,h264_dxva2,av1_videotoolbox,av1_d3d11va,av1_d3d11va2,av1_dxva2
+--disable-demuxer=hevc,vvc,evc
+--disable-parser=hevc,vvc,evc,lcevc

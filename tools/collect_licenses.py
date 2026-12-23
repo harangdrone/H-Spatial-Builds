@@ -39,6 +39,9 @@ if a.deps:
             if f.is_file() and re.match(r"(licen[sc]e|copying|notice|thirdpartynotices)", f.name, re.I):
                 shutil.copyfile(f, out / f"{d.name[:-4]}-{f.name}")
                 n += 1
+for f in ("LGPL-2.1.txt", "LGPL-NOTICE.txt"):         # full text of the LGPL and which parts it covers
+    shutil.copyfile(Path(__file__).resolve().parent.parent / "licenses" / f, out / f)
+    n += 1
 for e in a.extra:
     name, f = e.split("=", 1)
     shutil.copyfile(f, out / f"{name}.txt")
