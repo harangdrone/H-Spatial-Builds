@@ -223,7 +223,9 @@ with tarfile.open(a.out, "w") as tar:
     if a.note:
         notes += ["", Path(a.note).read_text(encoding="utf-8")]
     # sources that must not be passed on: stop instead of publishing them
-    banned = re.compile(r"(^|/)(SiftGPU|LSD)(/|$)|x264|x265|libde265|libheif|/CHOLMOD/(Supernodal|MatrixOps|Modify|GPU)/$", re.I)
+    # objc2 and its sibling crates are not to be passed on as source (see their LICENSE.md); name their crates.io address instead.
+    banned = re.compile(r"(^|/)(SiftGPU|LSD)(/|$)|x264|x265|libde265|libheif|/CHOLMOD/(Supernodal|MatrixOps|Modify|GPU)/$"
+                        r"|(^|/)(objc2|block2|dispatch2)(-[a-z-]+)?-\d+\.\d+", re.I)
     bad = [m.name for m in tar.getmembers() if banned.search(m.name)]
     if bad:
         sys.exit("sources that must not be in the archive: " + ", ".join(bad[:5]))
