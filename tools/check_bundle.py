@@ -153,7 +153,7 @@ def main(argv):
                 bad.append("the notice for the Microsoft runtime files is missing or old")
         for lib in root.rglob("*avcodec*"):               # FFmpeg libraries must come with the LGPL text and the build notes
             top = root / lib.relative_to(root).parts[0]
-            names = {f.name for f in top.rglob("*") if f.is_file()} | {f.name for f in root.rglob("ffmpeg*/*") if f.is_file()}
+            names = {f.name for f in top.rglob("*") if f.is_file()} | {f.name for d in root.rglob("ffmpeg*") if d.is_dir() for f in d.rglob("*") if f.is_file()}
             bad += [f"FFmpeg license file is missing: {n}" for n in ("COPYING.LGPLv2.1", "FFMPEG-BUILD.txt") if n not in names]
             if any(root.rglob("libwinpthread*.dll")) and "COPYING.MinGW-w64-runtime.txt" not in names:
                 bad.append("MinGW-w64 runtime notice is missing: COPYING.MinGW-w64-runtime.txt")
