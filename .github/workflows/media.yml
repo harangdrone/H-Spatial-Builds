@@ -48,7 +48,7 @@ jobs:
         run: python3 tools/check_bundle.py out
       - name: Pack
         run: |
-          tar -cJf hs-media-aarch64-apple-darwin.tar.xz -C out hs-media
+          COPYFILE_DISABLE=1 tar --no-xattrs -cJf hs-media-aarch64-apple-darwin.tar.xz -C out hs-media
           shasum -a 256 hs-media-aarch64-apple-darwin.tar.xz > hs-media-aarch64-apple-darwin.tar.xz.sha256
       - uses: actions/upload-artifact@v4
         with:

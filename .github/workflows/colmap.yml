@@ -83,7 +83,7 @@ jobs:
         run: python tools/check_bundle.py --licenses out/colmap
       - name: Pack
         run: |
-          tar -cJf hs-colmap-aarch64-apple-darwin.tar.xz -C out colmap
+          COPYFILE_DISABLE=1 tar --no-xattrs -cJf hs-colmap-aarch64-apple-darwin.tar.xz -C out colmap
           shasum -a 256 hs-colmap-aarch64-apple-darwin.tar.xz > hs-colmap-aarch64-apple-darwin.tar.xz.sha256
       - uses: actions/upload-artifact@v4
         with:
