@@ -26,7 +26,9 @@ fi
 
 # libraries
 if [ ! -x "$W/vcpkg/vcpkg" ]; then
-  [ -d "$W/vcpkg/.git" ] || git clone -q https://github.com/microsoft/vcpkg "$W/vcpkg"
+  if [ ! -d "$W/vcpkg/.git" ]; then          # the folder may already hold downloads kept from an earlier run
+    git init -q "$W/vcpkg" && git -C "$W/vcpkg" remote add origin https://github.com/microsoft/vcpkg && git -C "$W/vcpkg" fetch -q origin
+  fi
   git -C "$W/vcpkg" checkout -q "$VCPKG_COMMIT" && "$W/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
 fi
 "$W/vcpkg/vcpkg" install --x-manifest-root="$HERE" --overlay-triplets="$HERE/triplets" --triplet=$TRIPLET --x-install-root="$W/installed"

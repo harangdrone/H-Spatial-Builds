@@ -10,7 +10,11 @@ function Run { param([string]$Exe) & $Exe @args; if ($LASTEXITCODE -ne 0) { thro
 
 # libraries
 if (!(Test-Path "$W\vcpkg\vcpkg.exe")) {
-  if (!(Test-Path "$W\vcpkg\.git")) { Run git clone -q https://github.com/microsoft/vcpkg "$W\vcpkg" }
+  if (!(Test-Path "$W\vcpkg\.git")) {      # the folder may already hold downloads kept from an earlier run
+    Run git init -q "$W\vcpkg"
+    Run git -C "$W\vcpkg" remote add origin https://github.com/microsoft/vcpkg
+    Run git -C "$W\vcpkg" fetch -q origin
+  }
   Run git -C "$W\vcpkg" checkout -q $V.VCPKG_COMMIT
   Run "$W\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
 }
