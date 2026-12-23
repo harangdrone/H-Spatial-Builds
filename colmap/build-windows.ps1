@@ -25,7 +25,7 @@ $Opts = Get-Content "$Here\cmake-options.txt" | Where-Object { $_ -and $_ -notma
 Run cmake -S "$W\colmap" -B "$W\build" -G "Visual Studio 17 2022" -A x64 @Opts `
   "-DCMAKE_TOOLCHAIN_FILE=$W\vcpkg\scripts\buildsystems\vcpkg.cmake" "-DVCPKG_INSTALLED_DIR=$W\installed" `
   "-DVCPKG_TARGET_TRIPLET=$Triplet" "-DVCPKG_OVERLAY_TRIPLETS=$Here\triplets"
-Run cmake --build "$W\build" --config Release --target colmap_main -- /m /v:minimal
+Run cmake --build "$W\build" --config Release --target colmap_main --parallel
 
 # package
 $P = "$O\colmap"

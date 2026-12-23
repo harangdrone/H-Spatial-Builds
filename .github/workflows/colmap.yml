@@ -4,14 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["colmap/**", "tools/**", ".github/workflows/colmap.yml"]
+    paths: ["colmap/**", "tools/collect_licenses.py", "tools/check_bundle.py", ".github/workflows/colmap.yml"]
 
 permissions:
   contents: read
-
-concurrency:
-  group: colmap-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   windows:
@@ -25,13 +21,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: New-Item -ItemType Directory -Force C:\vc | Out-Null
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: cache
         with:
           path: C:\vc
           key: vcpkg-win-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/x64-windows-hs.cmake', 'colmap/versions.env') }}
-          restore-keys: vcpkg-win-
       - name: Build
         run: colmap\build-windows.ps1 C:\w out
+      - name: Keep the built libraries for the next run
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: C:\vc
+          key: vcpkg-win-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/x64-windows-hs.cmake', 'colmap/versions.env') }}
       - name: Check components
         run: python tools/check_bundle.py --licenses out/colmap
       - name: Pack
@@ -49,12 +51,12 @@ jobs:
         with:
           name: logs-windows
           path: |
-            C:\w\bt\**\*.log
+            C:\w\bt\*\*.log
             C:\w\build\CMakeFiles\*.log
           retention-days: 5
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 300
     env:
       VCPKG_DEFAULT_BINARY_CACHE: /Users/runner/vc
@@ -64,13 +66,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: mkdir -p /Users/runner/vc
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: cache
         with:
           path: /Users/runner/vc
           key: vcpkg-mac-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/arm64-osx-hs.cmake', 'colmap/versions.env') }}
-          restore-keys: vcpkg-mac-
       - name: Build
         run: colmap/build-macos.sh "$RUNNER_TEMP/w" out
+      - name: Keep the built libraries for the next run
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /Users/runner/vc
+          key: vcpkg-mac-${{ hashFiles('colmap/vcpkg.json', 'colmap/triplets/arm64-osx-hs.cmake', 'colmap/versions.env') }}
       - name: Check components
         run: python tools/check_bundle.py --licenses out/colmap
       - name: Pack

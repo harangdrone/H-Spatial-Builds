@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["ffmpeg/**", ".github/workflows/ffmpeg.yml"]
+    paths: ["ffmpeg/**", "tools/check_bundle.py", ".github/workflows/ffmpeg.yml"]
 
 permissions:
   contents: read
@@ -34,10 +34,24 @@ jobs:
           $env:LIB = "C:\ff\bin;C:\ff\lib;$env:LIB"
           python -m pip install --upgrade pip delvewheel
           python -m pip wheel "av==$env:PYAV_VERSION" --no-binary av --no-deps --no-cache-dir -w raw
-          delvewheel repair --add-path C:\ff\bin -w wheel (Get-ChildItem raw\av-*.whl).FullName
+          delvewheel repair --add-path C:\ff\bin -w fixed (Get-ChildItem raw\av-*.whl).FullName
+          python ffmpeg/add_licenses.py (Get-ChildItem fixed\av-*.whl).FullName C:\ff\licenses wheel
           python -m pip install (Get-ChildItem wheel\av-*.whl).FullName
       - name: Test
         run: python ffmpeg/test_av.py
+      - name: Check components
+        run: |
+          python -m zipfile -e (Get-ChildItem wheel\av-*.whl).FullName unpacked
+          python tools/check_bundle.py unpacked
+      - name: Pack
+        run: |
+          Get-ChildItem wheel\av-*.whl | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + "  " + $_.Name | Out-File -Encoding ascii ($_.FullName + ".sha256") }
+          Copy-Item C:\ff\licenses\FFMPEG-BUILD.txt wheel\FFMPEG-BUILD-windows.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pyav-windows
+          path: wheel/*
+          retention-days: 14
 
   macos:
     runs-on: macos-15
@@ -55,7 +69,21 @@ jobs:
           python -m pip install --upgrade pip delocate pkgconf
           export PKG_CONFIG=pkgconf PKG_CONFIG_PATH="$RUNNER_TEMP/ff/lib/pkgconfig" MACOSX_DEPLOYMENT_TARGET=12.0
           python -m pip wheel "av==$PYAV_VERSION" --no-binary av --no-deps --no-cache-dir -w raw
-          DYLD_LIBRARY_PATH="$RUNNER_TEMP/ff/lib" delocate-wheel -w wheel raw/av-*.whl
+          DYLD_LIBRARY_PATH="$RUNNER_TEMP/ff/lib" delocate-wheel -w fixed raw/av-*.whl
+          python ffmpeg/add_licenses.py fixed/av-*.whl "$RUNNER_TEMP/ff/licenses" wheel
           python -m pip install wheel/av-*.whl
       - name: Test
         run: python ffmpeg/test_av.py
+      - name: Check components
+        run: |
+          python -m zipfile -e wheel/av-*.whl unpacked
+          python tools/check_bundle.py unpacked
+      - name: Pack
+        run: |
+          cd wheel && for f in av-*.whl; do shasum -a 256 "$f" > "$f.sha256"; done
+          cp "$RUNNER_TEMP/ff/licenses/FFMPEG-BUILD.txt" FFMPEG-BUILD-macos.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pyav-macos
+          path: wheel/*
+          retention-days: 14

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["media/**", ".github/workflows/media.yml"]
+    paths: ["media/**", "tools/check_bundle.py", ".github/workflows/media.yml"]
 
 permissions:
   contents: read
@@ -23,6 +23,17 @@ jobs:
         run: media\build-windows.cmd out
       - name: Test
         run: python media/test_media.py out\hs-media\hs-media.exe
+      - name: Check components
+        run: python tools/check_bundle.py out
+      - name: Pack
+        run: |
+          Compress-Archive -Path out\hs-media -DestinationPath hs-media-x86_64-pc-windows-msvc.zip
+          (Get-FileHash hs-media-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash.ToLower() + "  hs-media-x86_64-pc-windows-msvc.zip" | Out-File -Encoding ascii hs-media-x86_64-pc-windows-msvc.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hs-media-x86_64-pc-windows-msvc
+          path: hs-media-x86_64-pc-windows-msvc.zip*
+          retention-days: 14
 
   macos:
     runs-on: macos-15
@@ -33,3 +44,14 @@ jobs:
         run: media/build-macos.sh out
       - name: Test
         run: python3 media/test_media.py out/hs-media/hs-media --need-hevc
+      - name: Check components
+        run: python3 tools/check_bundle.py out
+      - name: Pack
+        run: |
+          tar -cJf hs-media-aarch64-apple-darwin.tar.xz -C out hs-media
+          shasum -a 256 hs-media-aarch64-apple-darwin.tar.xz > hs-media-aarch64-apple-darwin.tar.xz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hs-media-aarch64-apple-darwin
+          path: hs-media-aarch64-apple-darwin.tar.xz*
+          retention-days: 14
