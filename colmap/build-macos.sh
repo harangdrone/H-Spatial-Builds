@@ -32,10 +32,10 @@ fi
 "$W/vcpkg/vcpkg" install --x-manifest-root="$HERE" --overlay-triplets="$HERE/triplets" --triplet=$TRIPLET --x-install-root="$W/installed"
 
 # COLMAP
-if [ ! -d "$W/colmap/.git" ]; then
-  git clone -q --depth 1 --branch "$COLMAP_TAG" https://github.com/colmap/colmap "$W/colmap"
-  for p in "$HERE"/patches/*.patch; do git -C "$W/colmap" apply "$p"; done
-fi
+[ -d "$W/colmap/.git" ] || git clone -q --depth 1 --branch "$COLMAP_TAG" https://github.com/colmap/colmap "$W/colmap"
+for p in "$HERE"/patches/*.patch; do      # apply each patch once
+  git -C "$W/colmap" apply --reverse --check "$p" 2>/dev/null || git -C "$W/colmap" apply "$p"
+done
 cmake -S "$W/colmap" -B "$W/build" -G Ninja $(tr '\n' ' ' < "$HERE/cmake-options.txt") \
   -DCMAKE_TOOLCHAIN_FILE="$W/vcpkg/scripts/buildsystems/vcpkg.cmake" -DVCPKG_INSTALLED_DIR="$W/installed" \
   -DVCPKG_TARGET_TRIPLET=$TRIPLET -DVCPKG_OVERLAY_TRIPLETS="$HERE/triplets" "-DCMAKE_IGNORE_PREFIX_PATH=$IGNORE" \

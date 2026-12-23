@@ -71,6 +71,7 @@ jobs:
           python -m pip wheel "av==$PYAV_VERSION" --no-binary av --no-deps --no-cache-dir -w raw
           DYLD_LIBRARY_PATH="$RUNNER_TEMP/ff/lib" delocate-wheel -w fixed raw/av-*.whl
           python ffmpeg/add_licenses.py fixed/av-*.whl "$RUNNER_TEMP/ff/licenses" wheel
+          python -m wheel tags --platform-tag macosx_12_0_arm64 --remove wheel/av-*.whl
           python -m pip install wheel/av-*.whl
       - name: Test
         run: python ffmpeg/test_av.py

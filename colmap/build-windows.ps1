@@ -17,9 +17,10 @@ if (!(Test-Path "$W\vcpkg\vcpkg.exe")) {
 Run "$W\vcpkg\vcpkg.exe" install "--x-manifest-root=$Here" "--overlay-triplets=$Here\triplets" "--triplet=$Triplet" "--x-install-root=$W\installed" "--x-buildtrees-root=$W\bt"
 
 # COLMAP
-if (!(Test-Path "$W\colmap\.git")) {
-  Run git clone -q --depth 1 --branch $V.COLMAP_TAG https://github.com/colmap/colmap "$W\colmap"
-  Get-ChildItem "$Here\patches\*.patch" | ForEach-Object { Run git -C "$W\colmap" apply --ignore-whitespace $_.FullName }
+if (!(Test-Path "$W\colmap\.git")) { Run git clone -q --depth 1 --branch $V.COLMAP_TAG https://github.com/colmap/colmap "$W\colmap" }
+Get-ChildItem "$Here\patches\*.patch" | ForEach-Object {      # apply each patch once
+  & git -C "$W\colmap" apply --reverse --check --ignore-whitespace $_.FullName 2>$null
+  if ($LASTEXITCODE -ne 0) { Run git -C "$W\colmap" apply --ignore-whitespace $_.FullName }
 }
 $Opts = Get-Content "$Here\cmake-options.txt" | Where-Object { $_ -and $_ -notmatch "CMAKE_BUILD_TYPE" }
 Run cmake -S "$W\colmap" -B "$W\build" -G "Visual Studio 17 2022" -A x64 @Opts `
