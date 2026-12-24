@@ -1,0 +1,14 @@
+--- a/src/thirdparty/CMakeLists.txt
++++ b/src/thirdparty/CMakeLists.txt
+@@ -77,6 +77,11 @@
+     if(WIN32 AND TARGET faiss)
+         target_compile_definitions(faiss PUBLIC FAISS_MAIN_LIB)
+     endif()
++    # Visual C++ has no run-time choice of the instruction set in this faiss version, so the library is built for
++    # the baseline only. With HS_FAISS_AVX2 the library is built for AVX2; that program needs a CPU with AVX2.
++    if(IS_MSVC AND HS_FAISS_AVX2 AND TARGET faiss)
++        target_compile_options(faiss PRIVATE /arch:AVX2)
++    endif()
+     message(STATUS "Configuring faiss... done")
+ endif()
+ 

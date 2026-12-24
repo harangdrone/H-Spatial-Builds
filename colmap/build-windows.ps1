@@ -32,6 +32,11 @@ Run cmake -S "$W\colmap" -B "$W\build" -G "Visual Studio 17 2022" -A x64 @Opts `
   "-DCMAKE_TOOLCHAIN_FILE=$W\vcpkg\scripts\buildsystems\vcpkg.cmake" "-DVCPKG_INSTALLED_DIR=$W\installed" `
   "-DVCPKG_TARGET_TRIPLET=$Triplet" "-DVCPKG_OVERLAY_TRIPLETS=$Here\triplets"
 Run cmake --build "$W\build" --config Release --target colmap_main --parallel
+# the same program with the nearest-neighbour library built for AVX2 (faster matching on the CPU; needs a CPU with AVX2)
+Run cmake -S "$W\colmap" -B "$W\build-avx2" -G "Visual Studio 17 2022" -A x64 @Opts "-DHS_FAISS_AVX2=ON" `
+  "-DCMAKE_TOOLCHAIN_FILE=$W\vcpkg\scripts\buildsystems\vcpkg.cmake" "-DVCPKG_INSTALLED_DIR=$W\installed" `
+  "-DVCPKG_TARGET_TRIPLET=$Triplet" "-DVCPKG_OVERLAY_TRIPLETS=$Here\triplets"
+Run cmake --build "$W\build-avx2" --config Release --target colmap_main --parallel
 
 # package
 $P = "$O\colmap"
@@ -39,6 +44,8 @@ if (Test-Path $P) { Remove-Item -Recurse -Force $P }
 New-Item -ItemType Directory -Force "$P\bin" | Out-Null
 $Exe = Get-ChildItem "$W\build" -Recurse -Filter colmap.exe | Select-Object -First 1
 Copy-Item $Exe.FullName "$P\bin\"
+$ExeAvx2 = Get-ChildItem "$W\build-avx2" -Recurse -Filter colmap.exe | Select-Object -First 1
+Copy-Item $ExeAvx2.FullName "$P\bin\colmap-avx2.exe"
 Get-ChildItem $Exe.DirectoryName -Filter *.dll | Copy-Item -Destination "$P\bin\"
 # Microsoft Visual C++ runtime files that the program needs (redistributable with Visual Studio)
 $VS = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
@@ -50,6 +57,7 @@ Run python "$Here\..\tools\collect_licenses.py" $P --installed "$W\installed\$Tr
 & "$W\vcpkg\vcpkg.exe" list "--x-install-root=$W\installed" | Out-File -Encoding utf8 "$P\licenses\_library-versions.txt"
 $OldPath = $env:PATH; $env:PATH = "$env:SystemRoot\System32"     # the program must start with nothing but Windows on PATH
 Run "$P\bin\colmap.exe" help | Select-Object -First 1
+Run "$P\bin\colmap-avx2.exe" help | Select-Object -First 1
 $env:PATH = $OldPath
 
 # source of everything that went into the program
