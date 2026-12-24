@@ -68,6 +68,19 @@ for name, hevc in (("h264.mp4", False), ("hevc.mov", True)):
     good = len(rs) == 6 and all(r[2:5] == (160, 120, 1) for r in rs) and all(abs(px(r, 80, 4)[0] - 4 * 10 * n) <= 14 for n, r in enumerate(rs))
     print(f"{name}: every 10th frame {'ok' if good else 'FAILED'} {rc} {err} {[(round(r[0], 3), px(r, 80, 4)[0]) for r in rs]}"); bad += not good
 
+if sys.platform == "win32":                                                  # which decoder, and each way of decoding by itself (shown, not judged:
+    import os                                                                # a computer without a graphics card has no second way)
+    for way in ("", "plain", "card"):
+        os.environ["HS_MEDIA_DECODE"] = way
+        for name in ("h264.mp4", "hevc.mov"):
+            rc, out, err = run("probe", T / name)
+            tr = json.loads(out)["tracks"][0] if rc == 0 else {}
+            rc2, out2, err2 = run("frames", T / name, 0, 0, 0, 0, 1, 1.0)
+            n = len(records(out2)) if rc2 == 0 else 0
+            print(f"way {way or 'default'!r} {name}: decodable {tr.get('decodable')} card {tr.get('card')} decoder {tr.get('decoder')!r} "
+                  f"hardware {tr.get('hardware')} -> frames exit {rc2}, {n} frame(s), {err2!r}")
+    del os.environ["HS_MEDIA_DECODE"]
+
 rc, out, err = run("image", T / "still.heic")                                # 700x500, quadrants red, green / blue, grey (Display P3 values)
 if rc == 0:
     r = records(out)[0]

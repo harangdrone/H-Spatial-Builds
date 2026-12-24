@@ -43,6 +43,13 @@ static void header(double t, uint32_t track, uint32_t w, uint32_t h, uint32_t c)
 
 struct Track { DWORD stream; DWORD id; GUID sub; UINT32 w, h; double fps; UINT32 rot; };
 
+// Plain letters only, for names that go into the JSON and the messages.
+static std::string ascii(const WCHAR *c) {
+    std::string name;
+    for (; c && *c && name.size() < 100; c++) name += (*c >= 32 && *c < 127 && *c != '"' && *c != '\\') ? (char)*c : '?';
+    return name;
+}
+
 // Direct3D 11 devices for the decoders of the graphics cards, one per card (a notebook often has two). The decoder of
 // Windows reads H.265 larger than 4096 x 2304 only with one. Empty when this computer has none.
 static std::vector<std::string> cardNames;                // name of each graphics card, in the order of deviceManagers()
@@ -67,9 +74,7 @@ static const std::vector<ComPtr<IMFDXGIDeviceManager>> &deviceManagers() {
         ComPtr<IMFDXGIDeviceManager> g;
         if (FAILED(MFCreateDXGIDeviceManager(&token, &g)) || FAILED(g->ResetDevice(dev.Get(), token))) continue;
         all.push_back(g);
-        std::string name;
-        for (const WCHAR *c = d.Description; *c && name.size() < 100; c++) name += (*c >= 32 && *c < 127 && *c != '"' && *c != '\\') ? (char)*c : '?';
-        cardNames.push_back(name);
+        cardNames.push_back(ascii(d.Description));
     }
     return all;
 }
@@ -94,6 +99,44 @@ static ComPtr<IMFSourceReader> openReader(const wchar_t *path, bool processing, 
 
 // Larger than the decoder of Windows reads without the graphics card.
 static bool large(UINT32 w, UINT32 h) { return w > 4096 || h > 2304; }
+
+// The ways to decode, in the order to try them: 0 = as Windows opens the file by itself, n = with the n-th graphics card.
+// A large video goes to the graphics cards first and to the plain way last; any other video the other way round.
+// HS_MEDIA_DECODE=plain or =card keeps only that way (for tests).
+static std::vector<size_t> ways(bool big) {
+    wchar_t f[16] = L"";
+    GetEnvironmentVariableW(L"HS_MEDIA_DECODE", f, 16);
+    bool plainOnly = !wcscmp(f, L"plain"), cardOnly = !wcscmp(f, L"card");
+    std::vector<size_t> o;
+    if (!big && !cardOnly) o.push_back(0);
+    if (!plainOnly) for (size_t c = 1; c <= deviceManagers().size(); c++) o.push_back(c);
+    if (big && !cardOnly) o.push_back(0);
+    return o;
+}
+
+// Name of the decoder the reader uses for this stream after selectOutput ("" when it does not tell), and whether
+// that decoder belongs to a graphics card.
+static std::string decoderName(IMFSourceReader *r, DWORD stream, bool *hardware) {
+    *hardware = false;
+    ComPtr<IMFSourceReaderEx> ex;
+    if (FAILED(r->QueryInterface(IID_PPV_ARGS(&ex)))) return "";
+    for (DWORD i = 0; i < 8; i++) {
+        GUID cat = {};
+        ComPtr<IMFTransform> t;
+        if (FAILED(ex->GetTransformForStream(stream, i, &cat, &t))) break;
+        if (!IsEqualGUID(cat, MFT_CATEGORY_VIDEO_DECODER)) continue;
+        std::string name;
+        ComPtr<IMFAttributes> a;
+        if (t && SUCCEEDED(t->GetAttributes(&a)) && a) {
+            WCHAR *w = NULL;
+            UINT32 n = 0;
+            if (SUCCEEDED(a->GetAllocatedString(MFT_FRIENDLY_NAME_Attribute, &w, &n)) && w) { name = ascii(w); CoTaskMemFree(w); }
+            if (SUCCEEDED(a->GetStringLength(MFT_ENUM_HARDWARE_URL_Attribute, &n))) *hardware = true;
+        }
+        return name.empty() ? "decoder without a name" : name;
+    }
+    return "";
+}
 
 static std::vector<Track> videoTracks(IMFSourceReader *r) {
     std::vector<Track> out;
@@ -196,22 +239,26 @@ static int probe(const wchar_t *path) {
         if (codec == "hevc" || codec == "hvc1" || codec == "hev1") codec = "hvc1";
         if (codec == "h264") codec = "avc1";
         UINT32 ow = 0, oh = 0;
-        bool ok = selectOutput(r.Get(), k, 0, 0, false, &ow, &oh), card = false;
-        std::string cardName;
-        for (size_t c = 1; !ok && c <= deviceManagers().size(); c++) {      // large H.265: only the decoder of a graphics card reads it
-            ComPtr<IMFSourceReader> r2 = openReader(path, true, c);
+        bool ok = false, card = false, hardware = false;
+        std::string cardName, decoder;
+        for (size_t c : ways(large(k.w, k.h))) {                           // the same order as the frames command
+            ComPtr<IMFSourceReader> r2 = c ? openReader(path, true, c) : r;
             if (!r2) continue;
             std::vector<Track> t2 = videoTracks(r2.Get());
-            if (i < t2.size()) ok = card = selectOutput(r2.Get(), t2[i], 0, 0, false, &ow, &oh);
-            if (ok) cardName = cardNames[c - 1];
+            if (i >= t2.size() || !selectOutput(r2.Get(), t2[i], 0, 0, false, &ow, &oh)) continue;
+            ok = true;
+            card = c != 0;
+            if (c) cardName = cardNames[c - 1];
+            decoder = decoderName(r2.Get(), t2[i].stream, &hardware);
+            break;
         }
         // rotation: Media Foundation counts counter-clockwise; written here clockwise like the macOS program
         int rot = (int)((360 - (k.rot % 360)) % 360);
         if (rot > 180) rot -= 360;
-        char buf[768];
-        snprintf(buf, sizeof buf, "%s{\"id\":%lu,\"codec\":\"%s\",\"width\":%u,\"height\":%u,\"duration\":%.6f,\"start\":0,\"fps\":%.6f,\"rotation\":%d,\"decodable\":%s,\"card\":%s,\"cardName\":\"%s\",\"large\":%s}",
+        char buf[1024];
+        snprintf(buf, sizeof buf, "%s{\"id\":%lu,\"codec\":\"%s\",\"width\":%u,\"height\":%u,\"duration\":%.6f,\"start\":0,\"fps\":%.6f,\"rotation\":%d,\"decodable\":%s,\"card\":%s,\"cardName\":\"%s\",\"decoder\":\"%s\",\"hardware\":%s,\"large\":%s}",
                  i ? "," : "", (unsigned long)k.id, codec.c_str(), k.w, k.h, dur, k.fps, rot, ok ? "true" : "false", card ? "true" : "false",
-                 cardName.c_str(), large(k.w, k.h) ? "true" : "false");
+                 cardName.c_str(), decoder.c_str(), hardware ? "true" : "false", large(k.w, k.h) ? "true" : "false");
         j += buf;
     }
     j += "]}\n";
@@ -237,20 +284,24 @@ static int frames(int argc, wchar_t **argv) {
     }
     struct Open { ComPtr<IMFSourceReader> r; Track k; UINT32 w, h; };
     std::vector<Open> open;
+    std::vector<Track> first = videoTracks(openReader(path, true).Get());
     for (int n : tracks) {
         Open o;
-        bool ok = false, big = false;
-        for (size_t card = 0; card <= deviceManagers().size() && !ok; card++) {      // first as before; if no decoder accepts it, with each graphics card
+        if (n < 0 || n >= (int)first.size()) die("no such video track");
+        bool ok = false, big = large(first[n].w, first[n].h);
+        for (size_t card : ways(big)) {
             ComPtr<IMFSourceReader> r = openReader(path, true, card);
             if (!r) continue;
             std::vector<Track> ts = videoTracks(r.Get());
-            if (n < 0 || n >= (int)ts.size()) die("no such video track");
-            big = large(ts[n].w, ts[n].h);
+            if (n >= (int)ts.size()) continue;
             Open t; t.r = r; t.k = ts[n];
-            if (selectOutput(r.Get(), t.k, w, h, gray, &t.w, &t.h)) {
-                o = t; ok = true;
-                if (card) fprintf(stderr, "decoding with %s\n", cardNames[card - 1].c_str());
-            }
+            if (!selectOutput(r.Get(), t.k, w, h, gray, &t.w, &t.h)) continue;
+            o = t; ok = true;
+            bool hardware = false;
+            std::string decoder = decoderName(r.Get(), t.k.stream, &hardware);
+            fprintf(stderr, "track %d: %s, %s%s\n", n, card ? cardNames[card - 1].c_str() : "no graphics card device",
+                    decoder.empty() ? "decoder not told" : decoder.c_str(), hardware ? " (of a graphics card)" : "");
+            break;
         }
         if (!ok) die(big ? "this video is larger than the decoders of this computer can read" : "this video format cannot be decoded on this computer");
         open.push_back(o);
