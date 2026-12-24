@@ -15,6 +15,8 @@
 #include <mfreadwrite.h>
 #include <mferror.h>
 #include <wincodec.h>
+#include <d3d10.h>
+#include <d3d11.h>
 #include <wrl/client.h>
 #include <fcntl.h>
 #include <io.h>
@@ -40,16 +42,45 @@ static void header(double t, uint32_t track, uint32_t w, uint32_t h, uint32_t c)
 
 struct Track { DWORD stream; DWORD id; GUID sub; UINT32 w, h; double fps; UINT32 rot; };
 
-static ComPtr<IMFSourceReader> openReader(const wchar_t *path, bool processing) {
+// A Direct3D 11 device for the decoders of the graphics card. The decoder of Windows reads H.265 larger than 4096 x 2304
+// only with it. Empty when this computer has none.
+static ComPtr<IMFDXGIDeviceManager> deviceManager() {
+    static ComPtr<IMFDXGIDeviceManager> m;
+    static bool tried = false;
+    if (tried) return m;
+    tried = true;
+    ComPtr<ID3D11Device> dev;
+    HRESULT hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                                   NULL, 0, D3D11_SDK_VERSION, &dev, NULL, NULL);
+    if (FAILED(hr)) return m;
+    ComPtr<ID3D10Multithread> mt;
+    if (SUCCEEDED(dev.As(&mt))) mt->SetMultithreadProtected(TRUE);
+    UINT token = 0;
+    ComPtr<IMFDXGIDeviceManager> g;
+    if (FAILED(MFCreateDXGIDeviceManager(&token, &g)) || FAILED(g->ResetDevice(dev.Get(), token))) return m;
+    m = g;
+    return m;
+}
+
+// card = true: decode with the graphics card (needed for large H.265). Returns an empty pointer when card is asked for and there is none.
+static ComPtr<IMFSourceReader> openReader(const wchar_t *path, bool processing, bool card = false) {
     ComPtr<IMFAttributes> a;
-    MFCreateAttributes(&a, 3);
+    MFCreateAttributes(&a, 4);
     a->SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE);
     if (processing) a->SetUINT32(MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, TRUE);
     ComPtr<IMFSourceReader> r;
+    if (card) {
+        ComPtr<IMFDXGIDeviceManager> g = deviceManager();
+        if (!g) return r;
+        a->SetUnknown(MF_SOURCE_READER_D3D_MANAGER, g.Get());
+    }
     HRESULT hr = MFCreateSourceReaderFromURL(path, a.Get(), &r);
-    if (FAILED(hr)) die("this file cannot be opened on this computer", hr);
+    if (FAILED(hr)) { if (card) { r.Reset(); return r; } die("this file cannot be opened on this computer", hr); }
     return r;
 }
+
+// Larger than the decoder of Windows reads without the graphics card.
+static bool large(UINT32 w, UINT32 h) { return w > 4096 || h > 2304; }
 
 static std::vector<Track> videoTracks(IMFSourceReader *r) {
     std::vector<Track> out;
@@ -152,13 +183,21 @@ static int probe(const wchar_t *path) {
         if (codec == "hevc" || codec == "hvc1" || codec == "hev1") codec = "hvc1";
         if (codec == "h264") codec = "avc1";
         UINT32 ow = 0, oh = 0;
-        bool ok = selectOutput(r.Get(), k, 0, 0, false, &ow, &oh);
+        bool ok = selectOutput(r.Get(), k, 0, 0, false, &ow, &oh), card = false;
+        if (!ok) {                                          // large H.265: only the decoder of the graphics card reads it
+            ComPtr<IMFSourceReader> r2 = openReader(path, true, true);
+            if (r2) {
+                std::vector<Track> t2 = videoTracks(r2.Get());
+                if (i < t2.size()) ok = card = selectOutput(r2.Get(), t2[i], 0, 0, false, &ow, &oh);
+            }
+        }
         // rotation: Media Foundation counts counter-clockwise; written here clockwise like the macOS program
         int rot = (int)((360 - (k.rot % 360)) % 360);
         if (rot > 180) rot -= 360;
         char buf[512];
-        snprintf(buf, sizeof buf, "%s{\"id\":%lu,\"codec\":\"%s\",\"width\":%u,\"height\":%u,\"duration\":%.6f,\"start\":0,\"fps\":%.6f,\"rotation\":%d,\"decodable\":%s}",
-                 i ? "," : "", (unsigned long)k.id, codec.c_str(), k.w, k.h, dur, k.fps, rot, ok ? "true" : "false");
+        snprintf(buf, sizeof buf, "%s{\"id\":%lu,\"codec\":\"%s\",\"width\":%u,\"height\":%u,\"duration\":%.6f,\"start\":0,\"fps\":%.6f,\"rotation\":%d,\"decodable\":%s,\"card\":%s,\"large\":%s}",
+                 i ? "," : "", (unsigned long)k.id, codec.c_str(), k.w, k.h, dur, k.fps, rot, ok ? "true" : "false", card ? "true" : "false",
+                 large(k.w, k.h) ? "true" : "false");
         j += buf;
     }
     j += "]}\n";
@@ -186,11 +225,17 @@ static int frames(int argc, wchar_t **argv) {
     std::vector<Open> open;
     for (int n : tracks) {
         Open o;
-        o.r = openReader(path, true);
-        std::vector<Track> ts = videoTracks(o.r.Get());
-        if (n < 0 || n >= (int)ts.size()) die("no such video track");
-        o.k = ts[n];
-        if (!selectOutput(o.r.Get(), o.k, w, h, gray, &o.w, &o.h)) die("this video format cannot be decoded on this computer");
+        bool ok = false, big = false;
+        for (int card = 0; card < 2 && !ok; card++) {       // first as before; if no decoder accepts it, with the graphics card
+            ComPtr<IMFSourceReader> r = openReader(path, true, card != 0);
+            if (!r) continue;
+            std::vector<Track> ts = videoTracks(r.Get());
+            if (n < 0 || n >= (int)ts.size()) die("no such video track");
+            big = large(ts[n].w, ts[n].h);
+            Open t; t.r = r; t.k = ts[n];
+            if (selectOutput(r.Get(), t.k, w, h, gray, &t.w, &t.h)) { o = t; ok = true; }
+        }
+        if (!ok) die(big ? "this video is larger than the decoders of this computer can read" : "this video format cannot be decoded on this computer");
         open.push_back(o);
     }
     if (argc == 6) {
