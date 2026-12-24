@@ -3,6 +3,7 @@
     python tools/bench_matching.py <folder with colmap programs> <work folder> [<pictures> [<threads or NAME=VALUE ...>]]
 
 An argument NAME=VALUE (several joined with +) adds a run with those environment variables set, e.g. OMP_NUM_THREADS=1.
+An argument --Option=value (several joined with +) adds a run with those options of the matcher.
 
 Draws pictures of one textured plane seen from shifted positions, extracts features once with the first program, then runs
 exhaustive matching with every program found (colmap, colmap-avx2) and prints the seconds and the number of verified pairs.
@@ -57,7 +58,7 @@ def main():
     work = Path(sys.argv[2])
     count = int(sys.argv[3]) if len(sys.argv) > 3 else 24
     threads = [int(x) for x in sys.argv[4:] if "=" not in x] or [-1]
-    envs = [{}] + [dict(kv.split("=", 1) for kv in x.split("+")) for x in sys.argv[4:] if "=" in x]
+    envs = [{}] + [dict(kv.split("=", 1) for kv in x.split("+")) for x in sys.argv[4:] if "=" in x]   # a key that starts with -- is an option
     shutil.rmtree(work, ignore_errors=True)
     draw(work / "images", count)
     db = work / "features.db"
@@ -71,18 +72,19 @@ def main():
     for prog in programs:
         for th in threads:
             for env in envs if th == threads[0] else [{}]:
-                extra = []
+                extra = [v for k, val in env.items() if k.startswith("--") for v in (k, val)]
                 d = work / "run.db"
                 shutil.copy(db, d)
                 code, err, dt, user, kernel = run([str(prog), "exhaustive_matcher", "--database_path", str(d), "--FeatureMatching.use_gpu", "0",
-                                                   "--FeatureMatching.num_threads", str(th), *extra], {**os.environ, **env})
+                                                   "--FeatureMatching.num_threads", str(th), *extra], {**os.environ, **{k: v for k, v in env.items() if not k.startswith("--")}})
                 if code:
                     print(f"{prog.name} threads {th} {env or ''}: failed ({code}) {err.decode(errors='replace')[-200:]}")
                     continue
                 con = sqlite3.connect(d)
                 pairs, inl = con.execute("select count(*), sum(rows) from two_view_geometries where rows > 0").fetchone()
+                raw = con.execute("select count(*), sum(rows) from matches where rows > 0").fetchone()
                 con.close()
-                print(f"{prog.name} threads {th} {env or ''}: {dt:.1f} s (CPU user {user:.1f} s, kernel {kernel:.1f} s), verified pairs {pairs}, inlier matches {inl}")
+                print(f"{prog.name} threads {th} {env or ''}: {dt:.1f} s (CPU user {user:.1f} s, kernel {kernel:.1f} s), verified pairs {pairs}, inlier matches {inl}, matched pairs {raw[0]}, matches {raw[1]}")
 
 
 if __name__ == "__main__":
