@@ -1,6 +1,6 @@
 --- a/src/thirdparty/CMakeLists.txt
 +++ b/src/thirdparty/CMakeLists.txt
-@@ -77,6 +77,17 @@
+@@ -77,6 +77,21 @@
      if(WIN32 AND TARGET faiss)
          target_compile_definitions(faiss PUBLIC FAISS_MAIN_LIB)
      endif()
@@ -14,6 +14,10 @@
 +            ${faiss_SOURCE_DIR}/faiss/impl/scalar_quantizer/sq-avx2.cpp
 +            ${faiss_SOURCE_DIR}/faiss/utils/simd_impl/distances_avx2.cpp)
 +        target_compile_definitions(faiss PRIVATE COMPILE_SIMD_AVX2)
++        # Visual C++ puts __restrict into the name of a function, so the definition of fvec_madd in this file
++        # does not match its declaration. Without the keyword the names match.
++        set_source_files_properties(${faiss_SOURCE_DIR}/faiss/utils/simd_impl/distances_avx2.cpp
++            TARGET_DIRECTORY faiss PROPERTIES COMPILE_DEFINITIONS "__restrict=")
 +    endif()
      message(STATUS "Configuring faiss... done")
  endif()
