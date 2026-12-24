@@ -33,6 +33,25 @@ def draw(folder: Path, count: int):
         Image.fromarray(big[y:y + 1500, x:x + 2000]).convert("RGB").save(folder / f"p{i:03d}.jpg", quality=92)
 
 
+def run(cmd, env):
+    """Run a program; returns (exit code, end of its error output, seconds, user CPU seconds, kernel CPU seconds)."""
+    t = time.time()
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env)
+        err = p.communicate()[1]
+        ft = [wintypes.FILETIME() for _ in range(4)]
+        ctypes.windll.kernel32.GetProcessTimes(wintypes.HANDLE(int(p._handle)), *[ctypes.byref(f) for f in ft])
+        kernel, user = [((f.dwHighDateTime << 32) | f.dwLowDateTime) / 1e7 for f in ft[2:]]
+        return p.returncode, err, time.time() - t, user, kernel
+    import resource
+    a = resource.getrusage(resource.RUSAGE_CHILDREN)
+    r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env)
+    b = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return r.returncode, r.stderr, time.time() - t, b.ru_utime - a.ru_utime, b.ru_stime - a.ru_stime
+
+
 def main():
     programs = sorted(Path(sys.argv[1]).glob("colmap*.exe")) or sorted(p for p in Path(sys.argv[1]).glob("colmap*") if p.is_file())
     work = Path(sys.argv[2])
@@ -55,18 +74,15 @@ def main():
                 extra = []
                 d = work / "run.db"
                 shutil.copy(db, d)
-                t = time.time()
-                r = subprocess.run([str(prog), "exhaustive_matcher", "--database_path", str(d), "--FeatureMatching.use_gpu", "0",
-                                    "--FeatureMatching.num_threads", str(th), *extra], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                   env={**os.environ, **env})
-                dt = time.time() - t
-                if r.returncode:
-                    print(f"{prog.name} threads {th} {env or ''}: failed ({r.returncode}) {r.stderr.decode(errors='replace')[-200:]}")
+                code, err, dt, user, kernel = run([str(prog), "exhaustive_matcher", "--database_path", str(d), "--FeatureMatching.use_gpu", "0",
+                                                   "--FeatureMatching.num_threads", str(th), *extra], {**os.environ, **env})
+                if code:
+                    print(f"{prog.name} threads {th} {env or ''}: failed ({code}) {err.decode(errors='replace')[-200:]}")
                     continue
                 con = sqlite3.connect(d)
                 pairs, inl = con.execute("select count(*), sum(rows) from two_view_geometries where rows > 0").fetchone()
                 con.close()
-                print(f"{prog.name} threads {th} {env or ''}: {dt:.1f} s, verified pairs {pairs}, inlier matches {inl}")
+                print(f"{prog.name} threads {th} {env or ''}: {dt:.1f} s (CPU user {user:.1f} s, kernel {kernel:.1f} s), verified pairs {pairs}, inlier matches {inl}")
 
 
 if __name__ == "__main__":

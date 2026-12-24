@@ -11,7 +11,7 @@ on:
         default: "12"
       runs:
         description: "Thread counts and NAME=VALUE settings, separated by spaces"
-        default: "-1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_WAIT_POLICY=PASSIVE OMP_NUM_THREADS=1+OPENBLAS_NUM_THREADS=1"
+        default: "-1 1 OPENBLAS_NUM_THREADS=1 OMP_WAIT_POLICY=PASSIVE OPENBLAS_NUM_THREADS=1+OMP_WAIT_POLICY=PASSIVE"
 
 permissions:
   contents: read
