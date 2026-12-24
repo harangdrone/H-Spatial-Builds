@@ -1,0 +1,28 @@
+--- a/src/colmap/feature/index.cc
++++ b/src/colmap/feature/index.cc
+@@ -36,6 +36,10 @@
+ #include <faiss/IndexIVFPQ.h>
+ #include <faiss/IndexPQ.h>
+ #include <faiss/IndexScalarQuantizer.h>
++#include <faiss/utils/distances.h>
++
++#include <limits>
++
+ #ifdef _OPENMP
+ #include <omp.h>
+ #endif
+@@ -46,7 +50,13 @@
+ class FaissFeatureDescriptorIndex : public FeatureDescriptorIndex {
+  public:
+   explicit FaissFeatureDescriptorIndex(int num_threads)
+-      : num_threads_(num_threads) {}
++      : num_threads_(num_threads) {
++#ifdef _MSC_VER
++    // The BLAS library that Visual C++ builds has no optimized kernels, so
++    // faiss computes the distances with its own vector code.
++    faiss::distance_compute_blas_threshold = std::numeric_limits<int>::max();
++#endif
++  }
+ 
+   void Build(const FeatureDescriptorsFloat& index_descriptors) override {
+     type_ = index_descriptors.type;
