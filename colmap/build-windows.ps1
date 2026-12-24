@@ -28,12 +28,12 @@ Get-ChildItem "$Here\patches\*.patch" | ForEach-Object {      # apply each patch
   if ($LASTEXITCODE -ne 0) { Run git -C "$W\colmap" apply --ignore-whitespace $_.FullName }
 }
 $Opts = Get-Content "$Here\cmake-options.txt" | Where-Object { $_ -and $_ -notmatch "CMAKE_BUILD_TYPE" }
-Run cmake -S "$W\colmap" -B "$W\build" -G "Visual Studio 17 2022" -A x64 @Opts `
+Run cmake -S "$W\colmap" -B "$W\build" -G "Visual Studio 17 2022" -A x64 @Opts "-DCMAKE_EXE_LINKER_FLAGS=/MAP" `
   "-DCMAKE_TOOLCHAIN_FILE=$W\vcpkg\scripts\buildsystems\vcpkg.cmake" "-DVCPKG_INSTALLED_DIR=$W\installed" `
   "-DVCPKG_TARGET_TRIPLET=$Triplet" "-DVCPKG_OVERLAY_TRIPLETS=$Here\triplets"
 Run cmake --build "$W\build" --config Release --target colmap_main --parallel
 # the same program with the nearest-neighbour library built for AVX2 (faster matching on the CPU; needs a CPU with AVX2)
-Run cmake -S "$W\colmap" -B "$W\build-avx2" -G "Visual Studio 17 2022" -A x64 @Opts "-DHS_FAISS_AVX2=ON" `
+Run cmake -S "$W\colmap" -B "$W\build-avx2" -G "Visual Studio 17 2022" -A x64 @Opts "-DHS_FAISS_AVX2=ON" "-DCMAKE_EXE_LINKER_FLAGS=/MAP" `
   "-DCMAKE_TOOLCHAIN_FILE=$W\vcpkg\scripts\buildsystems\vcpkg.cmake" "-DVCPKG_INSTALLED_DIR=$W\installed" `
   "-DVCPKG_TARGET_TRIPLET=$Triplet" "-DVCPKG_OVERLAY_TRIPLETS=$Here\triplets"
 Run cmake --build "$W\build-avx2" --config Release --target colmap_main --parallel

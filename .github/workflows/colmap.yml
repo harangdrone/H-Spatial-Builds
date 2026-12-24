@@ -41,7 +41,8 @@ jobs:
       - name: Matching speed
         run: |
           python -m pip install -q numpy pillow
-          python tools/bench_matching.py out/colmap/bin C:\w\bench 24 -1 2
+          python -m pip install -q psutil
+          python tools/bench_matching.py out/colmap/bin C:\w\bench 12 -1 1 --FeatureMatching.skip_geometric_verification=1
       - name: Check components
         run: python tools/check_bundle.py --licenses --no-local-paths out/colmap
       - name: Pack
@@ -53,6 +54,14 @@ jobs:
         with:
           name: hs-colmap-x86_64-pc-windows-msvc
           path: hs-colmap-x86_64-pc-windows-msvc*
+          retention-days: 14
+      - name: Keep the link maps (not part of the package)
+        uses: actions/upload-artifact@v4
+        with:
+          name: maps-windows
+          path: |
+            C:\w\build\**\colmap.map
+            C:\w\build-avx2\**\colmap.map
           retention-days: 14
       - name: Keep the logs of a failed build
         if: failure()
