@@ -13,15 +13,48 @@ from pathlib import Path
 
 OWN = re.compile(r"permission is hereby granted|redistribution and use in source|permission to use, copy, modify|independent jpeg group|"
                  r"freely redistributable|permission is granted to anyone|distributed under the \(new\) bsd license", re.I)
-# A compiled file whose header puts it under the GNU General Public License (not the Lesser one) stops the build.
+# These libraries are built as LGPL. A compiled file whose header names a different GNU license stops the build.
 GPL_ONLY = re.compile(r"GNU General Public License")
-NOT_GPL = re.compile(r"Lesser|Library General")
+SPDX_GPL = re.compile(r"(?<![A-Za-z])GPL-[23]\.0")
 GPL_OK = {"libavutil/macos_kperf.h"}                      # only its declarations are included; the code behind them is not built
+
+
+def read(path: Path):
+    """The text of a source file: UTF-8, or ISO-8859-1 when it is not valid UTF-8 (older files with a copyright sign)."""
+    data = path.read_bytes()
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode("iso-8859-1")
+
+
+def names_gpl(text: str):
+    """True when the start of a file names the GNU General Public License itself, also across line breaks and comment marks."""
+    flat = re.sub(r"[\s*/;#]+", " ", text[:8000])
+    return bool(GPL_ONLY.search(flat) or SPDX_GPL.search(text[:8000]))
+
+
+def comment_at(path: Path, pattern: str):
+    """The run of // lines, or the /* */ comment, that contains the first match of pattern."""
+    lines = read(path).replace("\r\n", "\n").split("\n")
+    i = next(k for k, ln in enumerate(lines) if re.search(pattern, ln))
+    a = b = i
+    if lines[i].lstrip().startswith("//"):
+        while a > 0 and lines[a - 1].lstrip().startswith("//"):
+            a -= 1
+        while b < len(lines) - 1 and lines[b + 1].lstrip().startswith("//"):
+            b += 1
+    else:
+        while a > 0 and "/*" not in lines[a]:
+            a -= 1
+        while b < len(lines) - 1 and "*/" not in lines[b]:
+            b += 1
+    return "\n".join(lines[a:b + 1])
 
 
 def header(path: Path):
     """The comments at the top of a source file up to the first line of code, and later comments with a license text."""
-    lines = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").split("\n")
+    lines = read(path).replace("\r\n", "\n").split("\n")
     out, in_c, asm = [], False, path.suffix.lower() in (".asm",)
     for ln in lines:
         s = ln.strip()
@@ -51,15 +84,23 @@ def header(path: Path):
 
 
 def no_code(source: Path):
-    """True when the object file built from this source defines no symbol (assembly whose contents are all switched off)."""
+    """True for an assembly file whose object holds no code and no data and defines no symbol (all of it switched off)."""
     import subprocess
     obj = source.with_suffix(".o")
-    if not obj.is_file():
+    if source.suffix.lower() not in (".s", ".asm") or not obj.is_file():
         return False
-    r = subprocess.run(["nm", str(obj)], capture_output=True, text=True)
-    if r.returncode != 0:
+    try:
+        size = subprocess.run(["size", str(obj)], capture_output=True, text=True)
+        nm = subprocess.run(["nm", str(obj)], capture_output=True, text=True)
+    except OSError:
         return False
-    return not any(len(ln.split()) >= 2 and ln.split()[-2] in "TDRBSCW" for ln in r.stdout.splitlines())
+    rows = [ln.split() for ln in size.stdout.splitlines() if ln.strip()]
+    if size.returncode != 0 or nm.returncode != 0 or len(rows) != 2 or "dec" not in rows[0]:
+        return False
+    if rows[1][rows[0].index("dec")] != "0":
+        return False
+    return not any(len(ln.split()) >= 2 and ln.split()[-2].upper() in "TDRBSCW" for ln in nm.stdout.splitlines()
+                   if not ln.split()[-1].startswith("ltmp"))
 
 
 def ffmpeg(build: Path, out: Path):
@@ -74,8 +115,8 @@ def ffmpeg(build: Path, out: Path):
         f = build / rel
         if not (f.is_file() and rel.startswith("lib")):
             continue
-        text = f.read_text(encoding="utf-8", errors="replace")
-        if GPL_ONLY.search(text[:8000]) and not NOT_GPL.search(text[:8000]) and rel not in GPL_OK:
+        text = read(f)
+        if names_gpl(text) and rel not in GPL_OK:
             gpl.append(rel)
         if OWN.search(text):
             found.append((rel, header(f)))
@@ -96,6 +137,10 @@ def ffmpeg(build: Path, out: Path):
         glumpy = Path(__file__).resolve().parent.parent / "licenses" / "glumpy-LICENSE.txt"
         lines += ["", "-" * 100, "Glumpy: the license text (https://github.com/glumpy/glumpy, LICENSE.txt)", "-" * 100, "",
                   glumpy.read_text(encoding="utf-8").strip("\n")]
+    if src & {"libavutil/sha.c", "libavutil/sha512.c"}:     # they name the BSD-licensed SHA-2 code they are based on, without its text
+        gifford = Path(__file__).resolve().parent.parent / "licenses" / "gifford-sha2-LICENSE.txt"
+        lines += ["", "-" * 100, "SHA-2 code by Aaron D. Gifford, which libavutil/sha.c and libavutil/sha512.c are based on: the license text",
+                  "(https://github.com/openbsd/src, sys/crypto/sha2.c)", "-" * 100, "", gifford.read_text(encoding="utf-8").strip("\n")]
     out.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
     print(f"{out.name}: {len(found)} of {len(src)} compiled source files carry a notice of their own")
 

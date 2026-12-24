@@ -1,0 +1,3 @@
+gifford-sha2-LICENSE.txt is the comment at the top of sys/crypto/sha2.c in https://github.com/openbsd/src at commit
+d146de65ffde8a9f43612b4002c2d5f827292be8, unchanged. libavutil/sha.c and libavutil/sha512.c of FFmpeg say they are based on
+BSD-licensed SHA-2 code by Aaron D. Gifford and do not carry the license text themselves.
