@@ -1,10 +1,13 @@
 """Time feature matching of the COLMAP programs in a package on drawn pictures (no photos needed).
 
-    python tools/bench_matching.py <folder with colmap programs> <work folder> [<pictures> [<threads> ...]]
+    python tools/bench_matching.py <folder with colmap programs> <work folder> [<pictures> [<threads or NAME=VALUE ...>]]
+
+An argument NAME=VALUE (several joined with +) adds a run with those environment variables set, e.g. OMP_NUM_THREADS=1.
 
 Draws pictures of one textured plane seen from shifted positions, extracts features once with the first program, then runs
 exhaustive matching with every program found (colmap, colmap-avx2) and prints the seconds and the number of verified pairs.
 """
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -34,7 +37,8 @@ def main():
     programs = sorted(Path(sys.argv[1]).glob("colmap*.exe")) or sorted(p for p in Path(sys.argv[1]).glob("colmap*") if p.is_file())
     work = Path(sys.argv[2])
     count = int(sys.argv[3]) if len(sys.argv) > 3 else 24
-    threads = [int(x) for x in sys.argv[4:]] or [-1]
+    threads = [int(x) for x in sys.argv[4:] if "=" not in x] or [-1]
+    envs = [{}] + [dict(kv.split("=", 1) for kv in x.split("+")) for x in sys.argv[4:] if "=" in x]
     shutil.rmtree(work, ignore_errors=True)
     draw(work / "images", count)
     db = work / "features.db"
@@ -47,20 +51,22 @@ def main():
     print(f"pictures {count}, features per picture {n:.0f}, extraction {time.time() - t:.1f} s")
     for prog in programs:
         for th in threads:
-            for extra in ([],):
+            for env in envs if th == threads[0] else [{}]:
+                extra = []
                 d = work / "run.db"
                 shutil.copy(db, d)
                 t = time.time()
                 r = subprocess.run([str(prog), "exhaustive_matcher", "--database_path", str(d), "--FeatureMatching.use_gpu", "0",
-                                    "--FeatureMatching.num_threads", str(th), *extra], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                                    "--FeatureMatching.num_threads", str(th), *extra], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                   env={**os.environ, **env})
                 dt = time.time() - t
                 if r.returncode:
-                    print(f"{prog.name} threads {th} {' '.join(extra)}: failed ({r.returncode}) {r.stderr.decode(errors='replace')[-200:]}")
+                    print(f"{prog.name} threads {th} {env or ''}: failed ({r.returncode}) {r.stderr.decode(errors='replace')[-200:]}")
                     continue
                 con = sqlite3.connect(d)
                 pairs, inl = con.execute("select count(*), sum(rows) from two_view_geometries where rows > 0").fetchone()
                 con.close()
-                print(f"{prog.name} threads {th} {'brute force' if extra else 'index'}: {dt:.1f} s, verified pairs {pairs}, inlier matches {inl}")
+                print(f"{prog.name} threads {th} {env or ''}: {dt:.1f} s, verified pairs {pairs}, inlier matches {inl}")
 
 
 if __name__ == "__main__":
