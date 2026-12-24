@@ -45,6 +45,7 @@ struct Track { DWORD stream; DWORD id; GUID sub; UINT32 w, h; double fps; UINT32
 
 // Direct3D 11 devices for the decoders of the graphics cards, one per card (a notebook often has two). The decoder of
 // Windows reads H.265 larger than 4096 x 2304 only with one. Empty when this computer has none.
+static std::vector<std::string> cardNames;                // name of each graphics card, in the order of deviceManagers()
 static const std::vector<ComPtr<IMFDXGIDeviceManager>> &deviceManagers() {
     static std::vector<ComPtr<IMFDXGIDeviceManager>> all;
     static bool tried = false;
@@ -66,6 +67,9 @@ static const std::vector<ComPtr<IMFDXGIDeviceManager>> &deviceManagers() {
         ComPtr<IMFDXGIDeviceManager> g;
         if (FAILED(MFCreateDXGIDeviceManager(&token, &g)) || FAILED(g->ResetDevice(dev.Get(), token))) continue;
         all.push_back(g);
+        std::string name;
+        for (const WCHAR *c = d.Description; *c && name.size() < 100; c++) name += (*c >= 32 && *c < 127 && *c != '"' && *c != '\\') ? (char)*c : '?';
+        cardNames.push_back(name);
     }
     return all;
 }
@@ -193,19 +197,21 @@ static int probe(const wchar_t *path) {
         if (codec == "h264") codec = "avc1";
         UINT32 ow = 0, oh = 0;
         bool ok = selectOutput(r.Get(), k, 0, 0, false, &ow, &oh), card = false;
+        std::string cardName;
         for (size_t c = 1; !ok && c <= deviceManagers().size(); c++) {      // large H.265: only the decoder of a graphics card reads it
             ComPtr<IMFSourceReader> r2 = openReader(path, true, c);
             if (!r2) continue;
             std::vector<Track> t2 = videoTracks(r2.Get());
             if (i < t2.size()) ok = card = selectOutput(r2.Get(), t2[i], 0, 0, false, &ow, &oh);
+            if (ok) cardName = cardNames[c - 1];
         }
         // rotation: Media Foundation counts counter-clockwise; written here clockwise like the macOS program
         int rot = (int)((360 - (k.rot % 360)) % 360);
         if (rot > 180) rot -= 360;
-        char buf[512];
-        snprintf(buf, sizeof buf, "%s{\"id\":%lu,\"codec\":\"%s\",\"width\":%u,\"height\":%u,\"duration\":%.6f,\"start\":0,\"fps\":%.6f,\"rotation\":%d,\"decodable\":%s,\"card\":%s,\"large\":%s}",
+        char buf[768];
+        snprintf(buf, sizeof buf, "%s{\"id\":%lu,\"codec\":\"%s\",\"width\":%u,\"height\":%u,\"duration\":%.6f,\"start\":0,\"fps\":%.6f,\"rotation\":%d,\"decodable\":%s,\"card\":%s,\"cardName\":\"%s\",\"large\":%s}",
                  i ? "," : "", (unsigned long)k.id, codec.c_str(), k.w, k.h, dur, k.fps, rot, ok ? "true" : "false", card ? "true" : "false",
-                 large(k.w, k.h) ? "true" : "false");
+                 cardName.c_str(), large(k.w, k.h) ? "true" : "false");
         j += buf;
     }
     j += "]}\n";
@@ -241,7 +247,10 @@ static int frames(int argc, wchar_t **argv) {
             if (n < 0 || n >= (int)ts.size()) die("no such video track");
             big = large(ts[n].w, ts[n].h);
             Open t; t.r = r; t.k = ts[n];
-            if (selectOutput(r.Get(), t.k, w, h, gray, &t.w, &t.h)) { o = t; ok = true; }
+            if (selectOutput(r.Get(), t.k, w, h, gray, &t.w, &t.h)) {
+                o = t; ok = true;
+                if (card) fprintf(stderr, "decoding with %s\n", cardNames[card - 1].c_str());
+            }
         }
         if (!ok) die(big ? "this video is larger than the decoders of this computer can read" : "this video format cannot be decoded on this computer");
         open.push_back(o);
