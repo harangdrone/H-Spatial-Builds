@@ -16,7 +16,8 @@ OWN = re.compile(r"permission is hereby granted|redistribution and use in source
 # These libraries are built as LGPL. A compiled file whose header names a different GNU license stops the build.
 GPL_ONLY = re.compile(r"GNU General Public License|GNU GPL|GPL code")
 SPDX_GPL = re.compile(r"(?<![A-Za-z])GPL-[23]\.0")
-GPL_OK = {"libavutil/macos_kperf.h"}                      # only its declarations are included; the code behind them is not built
+# timer.h includes it only when CONFIG_MACOS_KPERF is on; it is off in these builds (checked below)
+GPL_OK = {"libavutil/macos_kperf.h": "CONFIG_MACOS_KPERF"}
 
 
 def read(path: Path):
@@ -83,6 +84,12 @@ def header(path: Path):
     return text
 
 
+def switched_off(build: Path, name):
+    """True when config.h of the build defines the named switch as 0."""
+    cfg = build / "config.h"
+    return bool(name) and cfg.is_file() and re.search(rf"^#define {name} 0\s*$", cfg.read_text(encoding="utf-8", errors="replace"), re.M) is not None
+
+
 def no_code(source: Path):
     """True for an assembly file whose object holds no code and no data and defines no symbol (all of it switched off)."""
     import subprocess
@@ -116,7 +123,7 @@ def ffmpeg(build: Path, out: Path):
         if not (f.is_file() and rel.startswith("lib")):
             continue
         text = read(f)
-        if names_gpl(text) and rel not in GPL_OK:
+        if names_gpl(text) and not switched_off(build, GPL_OK.get(rel)):
             gpl.append(rel)
         if OWN.search(text):
             found.append((rel, header(f)))
