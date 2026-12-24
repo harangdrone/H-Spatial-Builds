@@ -35,22 +35,34 @@ def draw(folder: Path, count: int):
 
 
 def run(cmd, env):
-    """Run a program; returns (exit code, end of its error output, seconds, user CPU seconds, kernel CPU seconds)."""
+    """Run a program; returns (exit code, end of its error output, seconds, user CPU seconds, kernel CPU seconds, CPU seconds
+    of each of its threads, largest first). The threads are read twice a second, so a thread that lives shorter is missed."""
+    import tempfile
+    try:
+        import psutil
+    except ImportError:
+        psutil = None
     t = time.time()
-    if os.name == "nt":
-        import ctypes
-        from ctypes import wintypes
-        p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env)
-        err = p.communicate()[1]
-        ft = [wintypes.FILETIME() for _ in range(4)]
-        ctypes.windll.kernel32.GetProcessTimes(wintypes.HANDLE(int(p._handle)), *[ctypes.byref(f) for f in ft])
-        kernel, user = [((f.dwHighDateTime << 32) | f.dwLowDateTime) / 1e7 for f in ft[2:]]
-        return p.returncode, err, time.time() - t, user, kernel
-    import resource
-    a = resource.getrusage(resource.RUSAGE_CHILDREN)
-    r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env)
-    b = resource.getrusage(resource.RUSAGE_CHILDREN)
-    return r.returncode, r.stderr, time.time() - t, b.ru_utime - a.ru_utime, b.ru_stime - a.ru_stime
+    with tempfile.TemporaryFile() as errf:
+        p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=errf, env=env)
+        per, user, kernel = {}, 0.0, 0.0
+        while p.poll() is None:
+            if psutil:
+                try:
+                    q = psutil.Process(p.pid)
+                    c = q.cpu_times()
+                    user, kernel = c.user, c.system
+                except Exception:
+                    pass
+                try:
+                    for th in psutil.Process(p.pid).threads():
+                        per[th.id] = th.user_time + th.system_time
+                except Exception:
+                    pass
+            time.sleep(0.5)
+        errf.seek(0)
+        err = errf.read()
+    return p.returncode, err, time.time() - t, user, kernel, sorted(per.values(), reverse=True)
 
 
 def main():
@@ -75,7 +87,7 @@ def main():
                 extra = [v for k, val in env.items() if k.startswith("--") for v in (k, val)]
                 d = work / "run.db"
                 shutil.copy(db, d)
-                code, err, dt, user, kernel = run([str(prog), "exhaustive_matcher", "--database_path", str(d), "--FeatureMatching.use_gpu", "0",
+                code, err, dt, user, kernel, per = run([str(prog), "exhaustive_matcher", "--database_path", str(d), "--FeatureMatching.use_gpu", "0",
                                                    "--FeatureMatching.num_threads", str(th), *extra], {**os.environ, **{k: v for k, v in env.items() if not k.startswith("--")}})
                 if code:
                     print(f"{prog.name} threads {th} {env or ''}: failed ({code}) {err.decode(errors='replace')[-200:]}")
@@ -85,6 +97,7 @@ def main():
                 raw = con.execute("select count(*), sum(rows) from matches where rows > 0").fetchone()
                 con.close()
                 print(f"{prog.name} threads {th} {env or ''}: {dt:.1f} s (CPU user {user:.1f} s, kernel {kernel:.1f} s), verified pairs {pairs}, inlier matches {inl}, matched pairs {raw[0]}, matches {raw[1]}")
+                print(f"    threads seen {len(per)}, CPU s of the busiest: {' '.join(f'{x:.0f}' for x in per[:16])}")
 
 
 if __name__ == "__main__":

@@ -31,5 +31,5 @@ jobs:
           Expand-Archive pkg\hs-colmap-x86_64-pc-windows-msvc.zip -DestinationPath out
       - name: Matching speed
         run: |
-          python -m pip install -q numpy pillow
+          python -m pip install -q numpy pillow psutil
           python tools/bench_matching.py out/colmap/bin C:\w\bench ${{ inputs.pictures }} ${{ inputs.runs }}
