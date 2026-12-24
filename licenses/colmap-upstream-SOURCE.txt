@@ -1,8 +1,9 @@
-License texts of projects whose code COLMAP adapted or that a library bundles, taken unchanged from their repositories:
+License texts of projects whose code COLMAP adapted or that a library bundles, taken unchanged from their repositories
+(under the names they have in the licenses folder of a package):
 
-opengv-License.txt: License.txt of https://github.com/laurentkneip/opengv at commit 91f4b19c73450833a40e463ad3648aae80b3a7f3
+colmap-adapted-opengv-License.txt: License.txt of https://github.com/laurentkneip/opengv at commit 91f4b19c73450833a40e463ad3648aae80b3a7f3
     (COLMAP: src/colmap/estimators/solvers/generalized_relative_pose)
-theia-license.txt: license.txt of https://github.com/sweeneychris/TheiaSfM at commit d2112f15aa69a53dda68fe6c4bd4b0f1e2fe915b
+colmap-adapted-theia-license.txt: license.txt of https://github.com/sweeneychris/TheiaSfM at commit d2112f15aa69a53dda68fe6c4bd4b0f1e2fe915b
     (COLMAP: src/colmap/estimators/rotation_averaging)
-dirent-LICENSE.txt: LICENSE of https://github.com/tronkko/dirent at commit 31db6474b5231c180bd4618c8c90e43af50c86d0
+glog-windows-dirent-LICENSE.txt: LICENSE of https://github.com/tronkko/dirent at commit 31db6474b5231c180bd4618c8c90e43af50c86d0
     (glog: src/windows/dirent.h, Windows builds)

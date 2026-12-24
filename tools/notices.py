@@ -14,7 +14,7 @@ from pathlib import Path
 OWN = re.compile(r"permission is hereby granted|redistribution and use in source|permission to use, copy, modify|independent jpeg group|"
                  r"freely redistributable|permission is granted to anyone|distributed under the \(new\) bsd license", re.I)
 # These libraries are built as LGPL. A compiled file whose header names a different GNU license stops the build.
-GPL_ONLY = re.compile(r"GNU General Public License")
+GPL_ONLY = re.compile(r"GNU General Public License|GNU GPL|GPL code")
 SPDX_GPL = re.compile(r"(?<![A-Za-z])GPL-[23]\.0")
 GPL_OK = {"libavutil/macos_kperf.h"}                      # only its declarations are included; the code behind them is not built
 
