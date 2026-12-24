@@ -18,3 +18,4 @@
 --enable-hwaccel=h264_videotoolbox,h264_d3d11va,h264_d3d11va2,h264_dxva2,av1_videotoolbox,av1_d3d11va,av1_d3d11va2,av1_dxva2
 --disable-demuxer=hevc,vvc,evc
 --disable-parser=hevc,vvc,evc,lcevc
+--disable-filter=codecview,perlin

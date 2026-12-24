@@ -19,7 +19,7 @@ echo "$FFMPEG_SHA256  $T" | shasum -a 256 -c - 2>/dev/null || echo "$FFMPEG_SHA2
 rm -rf "ffmpeg-$FFMPEG_VERSION" && tar xf "$T" && cd "ffmpeg-$FFMPEG_VERSION"
 case "$(uname -s)" in
   Darwin) export MACOSX_DEPLOYMENT_TARGET=12.0
-          EXTRA=(--enable-videotoolbox --extra-cflags=-mmacosx-version-min=12.0 --extra-ldflags=-mmacosx-version-min=12.0) ;;
+          EXTRA=(--enable-videotoolbox --disable-arm-crc --disable-pmull --extra-cflags=-mmacosx-version-min=12.0 --extra-ldflags=-mmacosx-version-min=12.0) ;;
   *)      EXTRA=(--arch=x86_64 --target-os=mingw64 --enable-w32threads --disable-pthreads --enable-d3d11va --enable-dxva2 --disable-filter=gfxcapture --extra-ldflags=-static-libgcc) ;;
 esac
 ./configure --prefix="$P" $(tr -d '\r' < "$HERE/options.txt" | tr '\n' ' ') "${EXTRA[@]}"

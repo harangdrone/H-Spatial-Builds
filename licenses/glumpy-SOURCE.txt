@@ -1,0 +1,1 @@
+glumpy-LICENSE.txt: https://github.com/glumpy/glumpy LICENSE.txt at commit aedb9212a1e00a68b7c4669405a6a8f754daf283
