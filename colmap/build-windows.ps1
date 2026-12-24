@@ -37,6 +37,14 @@ Run cmake -S "$W\colmap" -B "$W\build-avx2" -G "Visual Studio 17 2022" -A x64 @O
   "-DCMAKE_TOOLCHAIN_FILE=$W\vcpkg\scripts\buildsystems\vcpkg.cmake" "-DVCPKG_INSTALLED_DIR=$W\installed" `
   "-DVCPKG_TARGET_TRIPLET=$Triplet" "-DVCPKG_OVERLAY_TRIPLETS=$Here\triplets"
 Run cmake --build "$W\build-avx2" --config Release --target colmap_main --parallel
+# the link map must show the AVX2 code of the library in that program, and not in the first one
+$MapAvx2 = Get-ChildItem (Get-ChildItem "$W\build-avx2" -Recurse -Filter colmap.exe | Select-Object -First 1).DirectoryName -Filter *.map | Select-Object -First 1
+$Map = Get-ChildItem (Get-ChildItem "$W\build" -Recurse -Filter colmap.exe | Select-Object -First 1).DirectoryName -Filter *.map | Select-Object -First 1
+if (!$MapAvx2 -or !$Map) { throw "link map not found" }
+foreach ($Part in "distances_avx2", "sq-avx2") {
+  if (!(Select-String -Path $MapAvx2.FullName -Pattern $Part -SimpleMatch -Quiet)) { throw "the AVX2 program does not contain $Part" }
+  if (Select-String -Path $Map.FullName -Pattern $Part -SimpleMatch -Quiet) { throw "the first program contains $Part" }
+}
 
 # package
 $P = "$O\colmap"

@@ -1,13 +1,19 @@
 --- a/src/thirdparty/CMakeLists.txt
 +++ b/src/thirdparty/CMakeLists.txt
-@@ -77,6 +77,11 @@
+@@ -77,6 +77,17 @@
      if(WIN32 AND TARGET faiss)
          target_compile_definitions(faiss PUBLIC FAISS_MAIN_LIB)
      endif()
 +    # Visual C++ has no run-time choice of the instruction set in this faiss version, so the library is built for
-+    # the baseline only. With HS_FAISS_AVX2 the library is built for AVX2; that program needs a CPU with AVX2.
++    # the baseline only. With HS_FAISS_AVX2 the library is built as the faiss_avx2 target of faiss is: for AVX2, with
++    # the AVX2 sources and the definition that selects them. That program needs a CPU with AVX2.
 +    if(IS_MSVC AND HS_FAISS_AVX2 AND TARGET faiss)
 +        target_compile_options(faiss PRIVATE /arch:AVX2)
++        target_sources(faiss PRIVATE
++            ${faiss_SOURCE_DIR}/faiss/impl/pq_code_distance/pq_code_distance-avx2.cpp
++            ${faiss_SOURCE_DIR}/faiss/impl/scalar_quantizer/sq-avx2.cpp
++            ${faiss_SOURCE_DIR}/faiss/utils/simd_impl/distances_avx2.cpp)
++        target_compile_definitions(faiss PRIVATE COMPILE_SIMD_AVX2)
 +    endif()
      message(STATUS "Configuring faiss... done")
  endif()

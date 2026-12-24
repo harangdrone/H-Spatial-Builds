@@ -56,12 +56,13 @@ jobs:
           path: hs-colmap-x86_64-pc-windows-msvc*
           retention-days: 14
       - name: Keep the link maps (not part of the package)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: maps-windows
           path: |
-            C:\w\build\**\colmap.map
-            C:\w\build-avx2\**\colmap.map
+            C:\w\build\src\colmap\exe\**\*.map
+            C:\w\build-avx2\src\colmap\exe\**\*.map
           retention-days: 14
       - name: Keep the logs of a failed build
         if: failure()
