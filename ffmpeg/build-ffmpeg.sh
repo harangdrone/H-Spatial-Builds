@@ -60,3 +60,6 @@ cp LICENSE.md COPYING.LGPLv2.1 COPYING.LGPLv3 "$P/licenses/"
   echo "Configure options: $(tr -d '\r' < "$HERE/options.txt" | tr '\n' ' ')${EXTRA[*]}"
   echo "The libraries are linked dynamically and can be replaced by a build of the same version."
 } > "$P/licenses/FFMPEG-BUILD.txt"
+# the notices written in the compiled source files (needs Python; on Windows the workflow runs it after this script)
+PY="$(command -v python3 || command -v python || true)"
+if [ -n "$PY" ]; then "$PY" "$HERE/../tools/notices.py" ffmpeg "$PWD" "$P/licenses/FILE-NOTICES.txt"; fi

@@ -11,6 +11,8 @@ from pathlib import Path
 
 whl, lic, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 out.mkdir(parents=True, exist_ok=True)
+if not (lic / "FILE-NOTICES.txt").is_file():
+    sys.exit("FILE-NOTICES.txt is missing from the license folder: run tools/notices.py ffmpeg <build folder> first")
 with tempfile.TemporaryDirectory() as t:
     subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "wheel"])
     subprocess.check_call([sys.executable, "-m", "wheel", "unpack", str(whl), "-d", t])

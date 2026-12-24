@@ -35,6 +35,7 @@ jobs:
           python -m pip install --upgrade pip delvewheel
           python -m pip wheel "av==$env:PYAV_VERSION" --no-binary av --no-deps --no-cache-dir -w raw
           delvewheel repair --add-path C:\ff\bin -w fixed (Get-ChildItem raw\av-*.whl).FullName
+          python tools/notices.py ffmpeg (Get-ChildItem C:\w\ffmpeg-* -Directory).FullName C:\ff\licenses\FILE-NOTICES.txt
           python ffmpeg/add_licenses.py (Get-ChildItem fixed\av-*.whl).FullName C:\ff\licenses wheel
           python -m pip install (Get-ChildItem wheel\av-*.whl).FullName
       - name: Test
