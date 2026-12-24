@@ -59,7 +59,7 @@ FORBIDDEN = [rb"--enable-gpl", rb"--enable-nonfree", rb"SiftMatchGPU", rb"Global
              rb"x265 \[info\]", rb"libx26[45]", rb"libmp3lame",
              rb"in hevc native decoder", rb"hevc native decoder", rb"Decoding VPS", rb"VVC_MAX_TILES_PER_AU", rb"libde265", rb"openh265", rb"libheif"]
 # License files that a COLMAP package (--licenses) must contain.
-REQUIRED_COLMAP = ["LGPL-2.1.txt", "LGPL-NOTICE.txt", "colmap.txt", "colmap-thirdparty-VLFeat.txt", "colmap-thirdparty-PoissonRecon.txt",
+REQUIRED_COLMAP = ["LGPL-2.1.txt", "LGPL-NOTICE.txt", "faiss-adapted-code.txt", "colmap.txt", "colmap-thirdparty-VLFeat.txt", "colmap-thirdparty-PoissonRecon.txt",
                    "suitesparse-cholmod.txt", "suitesparse-amd.txt", "suitesparse-camd.txt", "suitesparse-colamd.txt", "suitesparse-ccolamd.txt",
                    "suitesparse-config.txt", "metis.txt", "gklib.txt", "ceres.txt", "eigen3.txt", "glog.txt", "gflags.txt", "sqlite3.txt",
                    "openimageio.txt", "openexr.txt", "imath.txt", "libjpeg-turbo.txt", "libpng.txt", "tiff.txt", "zlib.txt", "fmt.txt",

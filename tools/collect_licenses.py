@@ -18,6 +18,7 @@ ap.add_argument("--colmap")
 ap.add_argument("--deps")
 ap.add_argument("--extra", action="append", default=[])
 ap.add_argument("--command", action="append", default=[])
+ap.add_argument("--also", action="append", default=[], help="a line about another program in the package, for BUILD-INFO.txt")
 ap.add_argument("--downloads", help="vcpkg downloads folder (for notices that vcpkg does not install)")
 a = ap.parse_args()
 
@@ -42,7 +43,7 @@ if a.deps:
             if f.is_file() and re.match(r"(licen[sc]e|copying|notice|thirdpartynotices)", f.name, re.I):
                 shutil.copyfile(f, out / f"{d.name[:-4]}-{f.name}")
                 n += 1
-for f in ("LGPL-2.1.txt", "LGPL-NOTICE.txt"):         # full text of the LGPL and which parts it covers
+for f in ("LGPL-2.1.txt", "LGPL-NOTICE.txt", "faiss-adapted-code.txt"):    # full text of the LGPL and which parts it covers; projects that faiss names in its sources
     shutil.copyfile(Path(__file__).resolve().parent.parent / "licenses" / f, out / f)
     n += 1
 if (out / "openblas.txt").is_file():                  # OpenBLAS also carries the notice of GotoBLAS2
@@ -161,6 +162,8 @@ info += ["[build environment]"] + env + [""]
 info += ["[commands]"] + (a.command or ["see colmap/build-macos.sh and colmap/build-windows.ps1 at this commit"]) + [""]
 info += ["[colmap/versions.env]", (here / "colmap/versions.env").read_text().strip(), ""]
 info += ["[colmap/cmake-options.txt]", (here / "colmap/cmake-options.txt").read_text().strip(), ""]
+if a.also:
+    info += ["[other programs in this package]"] + a.also + [""]
 info += ["Patches applied to the COLMAP source: " + ", ".join(p.name for p in sorted((here / "colmap/patches").glob("*.patch"))),
          "Libraries and their versions: licenses/_library-versions.txt", ""]
 (Path(a.package) / "BUILD-INFO.txt").write_text("\n".join(info), encoding="utf-8")

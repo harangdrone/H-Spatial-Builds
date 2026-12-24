@@ -6,7 +6,8 @@ Parts of this COLMAP package are under the GNU Lesser General Public License, ve
   - GKlib, used by METIS: gk_mksort.h and getopt.c, and on Windows gkregex.c, which come from the
     GNU C Library (gklib.txt).
 
-These libraries are linked statically into the colmap program. The complete source of the program and of
+These libraries are linked statically into every COLMAP program in this package (on Windows colmap.exe and
+colmap-avx2.exe). The complete source of the program and of
 every library, the patches, and the scripts that build it are published with each release of
 https://github.com/harangdrone/H-Spatial-Builds (hs-colmap-<platform>-source.tar), so you can change
 these libraries and build the program again. BUILD-INFO.txt names the exact versions and options.
