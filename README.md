@@ -11,7 +11,7 @@ Each engine is built from its public source with a fixed set of options, and a c
 
 ## COLMAP
 
-- Source: the COLMAP release named in `colmap/versions.env`, with the patches in `colmap/patches/` (build system only).
+- Source: the COLMAP release named in `colmap/versions.env`, with the patches in `colmap/patches/` (small changes to the build files and, for Windows, to the COLMAP source).
 - Options: `colmap/cmake-options.txt`. The graphical interface, OpenGL, CUDA, CGAL, LSD, ONNX and the download of
   model files are switched off. Feature extraction and matching run on the CPU.
 - Libraries: built from source with [vcpkg](https://github.com/microsoft/vcpkg) at the commit in `colmap/versions.env`,
